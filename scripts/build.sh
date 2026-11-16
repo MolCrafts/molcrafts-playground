@@ -1,17 +1,13 @@
 #!/bin/sh
-# Build the static JupyterLite site.
-# Locally this uses .venv when it already exists. On Cloudflare Pages there
-# is no venv, so the script installs requirements.txt and then builds.
+# Build the static playground into dist/.
+# The workspace is packages/runtime, packages/notebook and site/. It needs
+# the sibling molcrafts-ui checkout until @molcrafts/ui is on npm.
 set -eu
 cd "$(dirname "$0")/.."
-if [ -x .venv/bin/jupyter ]; then
-  PY=.venv/bin/python
-  JUPYTER=.venv/bin/jupyter
-else
-  python3 -m pip install -r requirements.txt
-  PY=python3
-  JUPYTER="python3 -m jupyter"
+if [ ! -f ../molcrafts-ui/packages/ui/dist/index.js ]; then
+  echo "Build @molcrafts/ui first: cd ../molcrafts-ui && pnpm --filter @molcrafts/ui build" >&2
+  exit 1
 fi
-$JUPYTER lite build
-$PY scripts/extend_lock.py
+npm install
+npm run build
 cp _headers dist/_headers

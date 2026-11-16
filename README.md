@@ -1,52 +1,96 @@
 # molcrafts-playground
 
-JupyterLite site for the MolCrafts packages that run in Pyodide. Hosted on
-Cloudflare Pages.
+Browser notebook for the MolCrafts packages that run in Pyodide. Hosted on
+Cloudflare Pages. The page is our own React shell, not JupyterLite.
 
 Public URL: <https://play.molcrafts.org/>
 
 `play` is a function hostname, same shape as `docs` and `app`. The repo name
 stays `molcrafts-playground`. The site is attached to Pages as a custom
-domain, at the origin root, so the JupyterLite service worker and the
-COOP/COEP headers apply without a path prefix.
+domain, at the origin root, so the COOP/COEP headers apply without a path
+prefix.
 
 ## What the kernel has
 
-| Package | How it gets into the browser |
-| --- | --- |
-| molpy 0.17.0 | pure-Python wheel |
-| molrs 0.17.0 | Pyodide wheel pulled in by molpy |
-| mollog, molcfg | pure-Python wheels pulled in by molpy |
-| numpy | Pyodide's own build |
-| molvis 0.3.0 | pure-Python wheel |
-| websockets 15.0.1 | pure-Python wheel, required by molvis |
+Pyodide 314.0.6 loads from jsDelivr. That version is fixed because
+`jupyterlite-pyodide-kernel` 0.8.6 is built against it. It is not uploaded
+with the site.
 
-Pyodide itself is loaded from the jsDelivr CDN. It is not vendored into the
-Pages upload (single-file limit 25 MiB).
+Each kernel start runs `micropip.install` for the latest:
 
-`jupyterlite-pyodide-kernel` can build a custom lock with `pyodide-lock`, but
-that tool still calls `uv` with `--python-platform=wasm32-pyodide2024`. uv
-0.13 has no `wasm32-pyodide2026` platform, and molrs 0.17 publishes
-`pyemscripten_2026_0_wasm32`. `scripts/extend_lock.py` copies the Pyodide
-314.0.6 lock, rewrites its package URLs to jsDelivr, and appends the wheels
-above. The kernel preloads them through `loadPyodideOptions`.
+- `molcrafts-molrs`
+- `molcrafts-molpy`
+- `molcrafts-molvis`
+
+micropip resolves their dependencies the same way. Pure-Python and
+`pyemscripten` wheels come from PyPI (`mollog`, `molcfg`, `websockets`).
+Packages Pyodide already ships (`numpy`, and `pyyaml` / `rich` when those
+are the matches) come from that same Pyodide build. This repo does not pin
+those versions and does not vendor the wheels. A new PyPI release is what
+the next kernel start installs.
 
 `mv.Stage()` needs a local WebSocket host. That call does not run in this
 kernel. Structure coercion and palette rendering do. The interactive viewer
 is [app.molcrafts.org/molvis/](https://app.molcrafts.org/molvis/).
 
-## Build
+## Packages
 
-```bash
-uv venv --python 3.12
-uv pip install -r requirements.txt
-./scripts/build.sh
+One npm workspace:
+
+| Path | Package | What it is |
+|------|---------|------------|
+| `packages/runtime` | `@molcrafts/playground-runtime` | Kernel, RPC router, nbformat model, files, session, autosave. No React. |
+| `packages/notebook` | `@molcrafts/playground-notebook` | The React notebook: cells, editor, outputs, file browser, workbench. |
+| `site` | — | play.molcrafts.org: builds the kernel and mounts the workbench. |
+
+The MolVis plugin is meant to mount the same notebook package with its own
+kernel policy and an RPC router mounted under `molvis.`.
+[docs/roadmap.md](docs/roadmap.md) lists what is done and what is next.
+
+### Calling the page from Python
+
+Every kernel imports `playground_bridge`:
+
+```python
+import playground_bridge
+await playground_bridge.call("page.location")   # the site registers this one
+await playground_bridge.methods()                # everything the page answers
 ```
 
-`scripts/build.sh` uses `.venv` when that directory already exists. On
-Cloudflare Pages it installs `requirements.txt` with `pip`, then runs
-`jupyter lite build`, `scripts/extend_lock.py`, and copies `_headers` into
-`dist/`. The Pages build image reads `.python-version` and uses Python 3.12.
+The page answers through `RpcRouter`. `register("name", handler)` adds one
+method; `mount("prefix", routerOrFunction)` sends every `prefix.*` call
+elsewhere.
+
+### Files
+
+The file browser and Python see the same files: the kernel's working
+directory is `/drive`, backed by the session store. The session (files and
+open tabs) is saved to IndexedDB in this browser.
+
+## Build and test
+
+The notebook components still come from the sibling `molcrafts-ui` checkout.
+Build that package, then the site:
+
+```bash
+cd ../molcrafts-ui && pnpm --filter @molcrafts/ui build
+cd ../molcrafts-playground && ./scripts/build.sh
+```
+
+`scripts/build.sh` installs the workspace and writes `dist/`, with `_headers`
+(COOP and COEP). Cloudflare Pages runs the same script, so that build cannot
+succeed until `@molcrafts/ui` is published and this repo depends on it.
+
+```bash
+npm run dev         # http://localhost:4174, with COOP/COEP
+npm test            # runtime and notebook unit tests
+npm run typecheck
+npm run test:py -w @molcrafts/playground-runtime   # the Python bridge
+```
+
+After editing `packages/runtime/py/playground_bridge.py`, run
+`npm run gen:py -w @molcrafts/playground-runtime`; a test fails until the
+embedded copy matches.
 
 ## Deploy
 

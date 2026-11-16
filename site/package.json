@@ -1,0 +1,25 @@
+{
+  "name": "@molcrafts/playground-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "rsbuild dev",
+    "build": "rsbuild build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@molcrafts/playground-runtime": "0.1.0",
+    "@molcrafts/ui": "file:../../molcrafts-ui/packages/ui",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "@molcrafts/playground-notebook": "0.1.0"
+  },
+  "devDependencies": {
+    "@rsbuild/core": "2.1.9",
+    "@rsbuild/plugin-react": "2.1.0",
+    "@rspack/core": "2.1.9",
+    "@types/react": "19.2.8",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.8.3"
+  }
+}

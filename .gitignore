@@ -1,4 +1,5 @@
 dist/
+node_modules/
 .venv/
 .wrangler/
 __pycache__/
@@ -6,3 +7,4 @@ __pycache__/
 .jupyterlite.doit.db
 .cache/
 .ipynb_checkpoints/
+.playwright-mcp/

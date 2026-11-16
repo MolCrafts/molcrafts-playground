@@ -1,0 +1,27 @@
+{
+  "name": "@molcrafts/playground-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kernel, RPC router, nbformat model, files and session for the MolCrafts playground.",
+  "license": "BSD-3-Clause",
+  "exports": {
+    ".": "./src/index.ts",
+    "./kernel": "./src/kernel/index.ts"
+  },
+  "dependencies": {
+    "@jupyterlab/services": "7.6.0",
+    "@jupyterlite/pyodide-kernel": "0.8.6",
+    "@lumino/signaling": "2.1.6"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.8.3"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "gen:py": "node scripts/gen-py.mjs",
+    "test:py": "python3 -m pytest -q -p no:cacheprovider py/tests"
+  }
+}
