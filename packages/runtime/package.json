@@ -6,7 +6,8 @@
   "description": "Python kernel (Pyodide worker), notebook model, workspace files and widget model for the MolCrafts playground.",
   "license": "BSD-3-Clause",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./worker": "./src/worker/main.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
