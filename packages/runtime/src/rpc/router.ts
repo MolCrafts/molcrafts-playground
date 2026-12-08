@@ -1,7 +1,7 @@
 /**
  * Page-side router for calls from Python.
  *
- * Python calls `playground_bridge.call("molvis.camera.set_pose", {...})`.
+ * Python calls `await playground_kernel.rpc.call("molvis.camera.set_pose", {...})`.
  * The kernel hands that to `router.call`, which picks an exact method
  * first and otherwise the longest mounted prefix. A mount is another
  * router or a plain dispatch function (the MolVis `RPCRouter` adapts to

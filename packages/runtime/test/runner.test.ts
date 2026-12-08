@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { DocumentStore } from "../src/documents.ts";
+import { DocumentStore } from "../src/files/store.ts";
 import type { ExecuteOptions, ExecuteReply } from "../src/kernel/types.ts";
-import { codeCell, emptyNotebook, markdownCell, type CodeCell } from "../src/nbformat.ts";
-import { NotebookRunner, type ExecutionKernel } from "../src/notebook_runner.ts";
+import { codeCell, emptyNotebook, markdownCell, type CodeCell } from "../src/notebook/nbformat.ts";
+import { NotebookRunner, type ExecutionKernel } from "../src/notebook/runner.ts";
 
 type Script = (options: ExecuteOptions) => Promise<ExecuteReply> | ExecuteReply;
 

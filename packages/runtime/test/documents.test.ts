@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { DocumentError, DocumentStore } from "../src/documents.ts";
-import { codeCell, emptyNotebook } from "../src/nbformat.ts";
-import { DocumentPathError } from "../src/paths.ts";
+import { DocumentError, DocumentStore } from "../src/files/store.ts";
+import { codeCell, emptyNotebook } from "../src/notebook/nbformat.ts";
+import { DocumentPathError } from "../src/files/paths.ts";
 
 let clock = 1_000;
 const tick = () => (clock += 1);

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { collapseStreamText, emptyOutputArea, reduceOutputs, updateDisplay } from "../src/outputs.ts";
-import type { IopubEvent } from "../src/outputs.ts";
+import { collapseStreamText, emptyOutputArea, reduceOutputs, updateDisplay } from "../src/notebook/outputs.ts";
+import type { IopubEvent } from "../src/notebook/outputs.ts";
 
 function fold(events: IopubEvent[]) {
   return events.reduce(reduceOutputs, emptyOutputArea()).outputs;

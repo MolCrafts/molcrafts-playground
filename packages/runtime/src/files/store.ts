@@ -8,9 +8,9 @@
  * autosave can react without polling.
  */
 
-import { parseIpynb, serializeIpynb, toIpynbDocument, type IpynbDocument } from "./ipynb.ts";
+import { parseIpynb, serializeIpynb, toIpynbDocument, type IpynbDocument } from "../notebook/ipynb.ts";
 import { guessMimetype } from "./mimetypes.ts";
-import { emptyNotebook, type Notebook } from "./nbformat.ts";
+import { emptyNotebook, type Notebook } from "../notebook/nbformat.ts";
 import { normalizePath } from "./paths.ts";
 
 export class DocumentError extends Error {

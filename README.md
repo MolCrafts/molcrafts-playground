@@ -18,12 +18,16 @@ starts. It replaces an earlier JupyterLite deployment with its own notebook,
 for two reasons stated in the [roadmap](docs/roadmap.md): one kernel serves
 every notebook on the page, where JupyterLite boots Pyodide and reinstalls the
 packages for each notebook, and the notebook is shipped as packages so that
-the MolVis plugin can mount the same code with its own kernel policy instead
+the MolVis plugin can mount the same code with its own package list instead
 of keeping a copy. The aim is a notebook that does what a JupyterLite notebook
 does, except the debugger.
 
-The packages are at version 0.1.0 and are not published to npm. They depend on
-`@molcrafts/ui`, which the workspace takes from a sibling checkout.
+The packages are at version 0.1.0 and are not published to npm. On `dev` the
+runtime has a new kernel (its own Pyodide worker and IPython, without
+JupyterLite); the notebook and the site are being rewritten on it and on
+`@molcrafts/ui` 0.2 after the
+[design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH), and do not
+build until then. The notebook takes `@molcrafts/ui` from a sibling checkout.
 
 ## Building molcrafts-playground
 
@@ -55,11 +59,15 @@ npm run typecheck
 
 `npm run dev` serves the site at <http://localhost:4174> with the same
 cross-origin isolation headers as the deployment, and `npm test` runs the unit
-tests of both packages. The Python side of the page bridge is tested with
-`uvx pytest -q -p no:cacheprovider py/tests` from `packages/runtime`. After
-`packages/runtime/py/playground_bridge.py` is edited,
+tests of both packages. The kernel itself is tested end to end, on Pyodide 314
+from the `pyodide` npm package in a Node worker thread, with
+`npm run test:pyodide -w @molcrafts/playground-runtime`; it downloads packages
+from the Pyodide CDN and PyPI. The parts of the Python package that need
+neither IPython nor Pyodide are tested with
+`uvx pytest -q -p no:cacheprovider py/tests` from `packages/runtime`. After a
+file in `packages/runtime/py/playground_kernel` is edited,
 `npm run gen:py -w @molcrafts/playground-runtime` regenerates the copy embedded
-in the runtime; a unit test fails while the two differ.
+in the worker; a unit test fails while the two differ.
 
 ## Deployment
 
@@ -80,34 +88,33 @@ resolve yet.
 
 ## Example
 
-The page answers calls from Python through an `RpcRouter`. The site registers
-one method and passes the router to the kernel
-([`site/src/services.ts`](site/src/services.ts)):
+A page builds one kernel with the packages to install at start, the
+workspace files Python sees as `/drive`, and an `RpcRouter` that answers calls
+from Python:
 
 ```typescript
 const rpc = new RpcRouter();
 rpc.register("page.location", () => location.href);
 
-const kernel = new BrowserKernel({
-  policy: standalonePolicy(),
-  assets: {
-    workerUrl: assetUrl("coincident.worker.js"),
-    pipliteWheelUrl: assetUrl(__PIPLITE_WHEEL__),
-    pipliteUrls: [assetUrl("all.json")],
-  },
-  store: session.store,
+const kernel = new Kernel({
+  requirements: ["molcrafts-molpy", "molcrafts-molvis", "ipywidgets"],
+  store: workspace.store,
   rpc,
 });
+kernel.subscribe(() => render(kernel.getSnapshot()));
+await kernel.start();
 ```
 
-Every kernel imports the module `playground_bridge`, so a notebook cell reaches
-that method by name and can list everything the page answers:
+The snapshot carries the kernel state, the start-up step, each requirement
+as queued, installing, installed (with version and source) or failed, the
+Python and Pyodide versions, and the log. A notebook cell reaches the page's
+methods by name and can list everything the page answers:
 
 ```python
-import playground_bridge
+from playground_kernel import rpc
 
-await playground_bridge.call("page.location")
-await playground_bridge.methods()
+await rpc.call("page.location")
+await rpc.methods()
 ```
 
 `rpc.mount("molvis", router)` sends every `molvis.*` call to another router,
@@ -116,17 +123,20 @@ which is how a host page adds its own methods.
 ## Capabilities
 
 - Kernel
-  - Pyodide 314.0.6, loaded from jsDelivr; the version is fixed by
-    `@jupyterlite/pyodide-kernel` 0.8.6, whose worker the kernel drives over
-    the Jupyter message protocol
-  - Packages from the Pyodide distribution: `micropip`, `numpy`, `pyyaml`,
-    `rich`
-  - Packages installed with micropip at each kernel start, unpinned:
-    `molcrafts-molrs`, `molcrafts-molpy`, `molcrafts-molvis`
-  - Install policies: `standalonePolicy` for the site and
-    `molvisPluginPolicy`, which pins molvis to the version of its host page
-  - Execution: streaming output, `input()`, completion, inspection,
-    completeness checks, restart, and interrupt as `KeyboardInterrupt`
+  - Pyodide 314.0.6 (Python 3.14), loaded from jsDelivr, in a worker the
+    runtime owns; IPython 9 and jedi from the Pyodide distribution, `comm`
+    from PyPI
+  - Requirements installed with micropip at each start, in order, each
+    reported with its version and source (Pyodide or PyPI); the first that
+    fails stops the start and is named
+  - Start-up scripts after the requirements; a failing one stops the start
+    with its traceback
+  - Execution: streaming output, rich display, `update_display`,
+    `clear_output`, top-level `await`, `input()` and `getpass()`, completion,
+    inspection, completeness checks, restart
+  - Interrupt as `KeyboardInterrupt`, also while a cell awaits, waits on
+    `input()` or waits on the page
+  - Figures from matplotlib inline
   - One kernel for every notebook on the page
 - Notebook documents
   - nbformat 4 model: code, Markdown and raw cells with metadata, attachments
@@ -145,18 +155,20 @@ which is how a host page adds its own methods.
     binary files
   - Light and dark themes
 - Widgets
-  - ipywidgets 8 over kernel comms, after `%pip install ipywidgets`: sliders,
+  - ipywidgets 8 over kernel comms, as a requirement or after
+    `%pip install ipywidgets`: sliders,
     text and number fields, selections, buttons, boxes, tabs, accordion,
     `Output`, `Play`, `jslink`, image, HTML, colour and date pickers
   - anywidget modules (`_esm` and `_css`)
 - Files and session
-  - One file tree for the file browser and for Python, mounted as the working
-    directory `/drive`
+  - One file tree for the file browser and for Python, the working directory
+    `/drive`: the page's changes reach Python before each run, and what
+    Python writes comes back after it
   - Upload and download of files and notebooks
   - Session of files and open tabs saved to IndexedDB and restored on load
   - Example notebooks written into an empty session on the first visit
 - Page bridge
-  - `playground_bridge.call`, `invoke` and `methods` in Python
+  - `playground_kernel.rpc.call`, `invoke` and `methods` in Python
   - `RpcRouter` on the page: `register` for one method and `mount` for a
     prefix
 
@@ -176,8 +188,9 @@ scope.
 ## Directory organization
 
 - [`packages/runtime`](packages/runtime): `@molcrafts/playground-runtime`, the
-  kernel, RPC router, nbformat model, document store, session, persistence and
-  widget manager, without React; `py` holds the Python bridge and its tests
+  kernel and its worker, RPC router, nbformat model, document store,
+  workspace, persistence and widget manager, without React; `py` holds the
+  Python package `playground_kernel` and its tests
 - [`packages/notebook`](packages/notebook): `@molcrafts/playground-notebook`,
   the React notebook: cells, editor, output renderers, widget views, file
   browser and workbench
@@ -191,8 +204,8 @@ scope.
 
 Changes are submitted as pull requests against the `dev` branch of
 <https://github.com/MolCrafts/molcrafts-playground>. The `test` workflow runs
-the unit tests, the type check and the site build of the workspace and the
-tests of the Python bridge.
+the unit tests, the end-to-end kernel tests, the type check and the site
+build of the workspace, and the tests of the Python package.
 
 ## License
 

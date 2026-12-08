@@ -4,35 +4,32 @@
  * The layout is an immutable snapshot replaced on every change, so a view
  * can subscribe and compare by identity. Tabs follow the store: a file
  * deleted anywhere (file browser or Python) closes its tab, and a folder
- * renamed through the session carries its open tabs along.
- *
- * One session per page sits on `globalThis` under a shared symbol, so
- * separately bundled plugins on the same page share it.
+ * renamed through the workspace carries its open tabs along.
  */
 
-import { DocumentError, DocumentStore } from "./documents.ts";
+import { DocumentError, DocumentStore } from "./store.ts";
 import { normalizePath } from "./paths.ts";
 
 export type DocumentMove = { paneId: string; index: number } | { newPane: true };
 
-export interface SessionPane {
+export interface WorkspacePane {
   readonly id: string;
   readonly order: readonly string[];
   readonly activeId: string | null;
 }
 
-export interface SessionLayout {
-  readonly panes: readonly SessionPane[];
+export interface WorkspaceLayout {
+  readonly panes: readonly WorkspacePane[];
   readonly focusedPaneId: string;
 }
 
-const FIRST_PANE: SessionPane = { id: "pane-1", order: [], activeId: null };
+const FIRST_PANE: WorkspacePane = { id: "pane-1", order: [], activeId: null };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-function without(pane: SessionPane, path: string): SessionPane {
+function without(pane: WorkspacePane, path: string): WorkspacePane {
   const order = pane.order.filter((id) => id !== path);
   return { ...pane, order, activeId: pane.activeId === path ? (order[0] ?? null) : pane.activeId };
 }
@@ -43,9 +40,9 @@ function remap(path: string, from: string, to: string): string {
   return path.startsWith(`${from}/`) ? to + path.slice(from.length) : path;
 }
 
-export class PlaygroundSession {
+export class Workspace {
   readonly store: DocumentStore;
-  private state: SessionLayout = { panes: [FIRST_PANE], focusedPaneId: FIRST_PANE.id };
+  private state: WorkspaceLayout = { panes: [FIRST_PANE], focusedPaneId: FIRST_PANE.id };
   private nextPane = 2;
   private renaming = false;
   private readonly listeners = new Set<() => void>();
@@ -58,11 +55,11 @@ export class PlaygroundSession {
     });
   }
 
-  get layout(): SessionLayout {
+  get layout(): WorkspaceLayout {
     return this.state;
   }
 
-  get panes(): readonly SessionPane[] {
+  get panes(): readonly WorkspacePane[] {
     return this.state.panes;
   }
 
@@ -186,7 +183,7 @@ export class PlaygroundSession {
    * Put back a saved layout. Tabs for missing files and folders are
    * dropped; pane ids carry on from the highest one restored.
    */
-  restoreLayout(layout: SessionLayout): void {
+  restoreLayout(layout: WorkspaceLayout): void {
     const panes = layout.panes.map((pane) => {
       const order = [...new Set(pane.order)].filter((path) => {
         const kind = this.store.stat(path)?.kind;
@@ -212,17 +209,17 @@ export class PlaygroundSession {
     this.setLayout(this.dropEmpty(panes));
   }
 
-  private withPane(id: string, update: (pane: SessionPane) => SessionPane): SessionPane[] {
+  private withPane(id: string, update: (pane: WorkspacePane) => WorkspacePane): WorkspacePane[] {
     return this.state.panes.map((pane) => (pane.id === id ? update(pane) : pane));
   }
 
   /** Remove empty panes, keeping one. */
-  private dropEmpty(panes: readonly SessionPane[]): SessionPane[] {
+  private dropEmpty(panes: readonly WorkspacePane[]): WorkspacePane[] {
     const filled = panes.filter((pane) => pane.order.length > 0);
     return filled.length > 0 ? filled : [panes[0] ?? FIRST_PANE];
   }
 
-  private setLayout(panes: readonly SessionPane[], focus = this.state.focusedPaneId): void {
+  private setLayout(panes: readonly WorkspacePane[], focus = this.state.focusedPaneId): void {
     const focusedPaneId = panes.some((pane) => pane.id === focus) ? focus : panes[0]!.id;
     this.state = { panes, focusedPaneId };
     for (const listener of this.listeners) {
@@ -234,63 +231,9 @@ export class PlaygroundSession {
     }
   }
 
-  private requirePane(paneId: string): SessionPane {
+  private requirePane(paneId: string): WorkspacePane {
     const pane = this.state.panes.find((item) => item.id === paneId);
     if (!pane) throw new DocumentError(`unknown pane: ${paneId}`);
     return pane;
   }
-}
-
-// ── one session per page ─────────────────────────────────────────────────
-
-const SESSION_KEY = Symbol.for("molcrafts.playground.session");
-
-interface SessionSlot {
-  session: PlaygroundSession | null;
-  listeners: Set<() => void>;
-}
-
-function slot(): SessionSlot {
-  const host = globalThis as typeof globalThis & { [SESSION_KEY]?: SessionSlot };
-  host[SESSION_KEY] ??= { session: null, listeners: new Set() };
-  return host[SESSION_KEY];
-}
-
-function emitSlot(): void {
-  for (const listener of slot().listeners) {
-    try {
-      listener();
-    } catch {
-      /* a listener must not break another plugin */
-    }
-  }
-}
-
-/** Hear the page session open and close. */
-export function subscribeSession(listener: () => void): () => void {
-  const current = slot();
-  current.listeners.add(listener);
-  return () => current.listeners.delete(listener);
-}
-
-/** The page session, created on first use (from `create` when given). */
-export function openSession(create: () => PlaygroundSession = () => new PlaygroundSession()): PlaygroundSession {
-  const current = slot();
-  if (!current.session) {
-    current.session = create();
-    emitSlot();
-  }
-  return current.session;
-}
-
-export function currentSession(): PlaygroundSession | null {
-  return slot().session;
-}
-
-/** Drop the page session. The next `openSession` starts a new one. */
-export function closeSession(): void {
-  const current = slot();
-  current.session?.dispose();
-  current.session = null;
-  emitSlot();
 }

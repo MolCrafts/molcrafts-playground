@@ -7,13 +7,13 @@
  * with Run All in Jupyter. Run state is not part of the notebook file.
  */
 
-import type { DocumentStore } from "./documents.ts";
-import type { ExecuteOptions, ExecuteReply, InputRequest } from "./kernel/types.ts";
+import type { DocumentStore } from "../files/store.ts";
+import type { ExecuteOptions, ExecuteReply, InputRequest } from "../kernel/types.ts";
 import type { Cell, CodeCell, Notebook, Output } from "./nbformat.ts";
-import { updateCell } from "./notebook_ops.ts";
+import { updateCell } from "./ops.ts";
 import { emptyOutputArea, reduceOutputs, updateDisplay, type IopubEvent, type OutputArea } from "./outputs.ts";
 
-/** The two kernel calls the runner needs. `BrowserKernel` provides them. */
+/** The two kernel calls the runner needs. `Kernel` provides them. */
 export interface ExecutionKernel {
   execute(code: string, options?: ExecuteOptions): Promise<ExecuteReply>;
   interrupt(): void;
@@ -145,7 +145,6 @@ export class NotebookRunner {
     };
     const reply = await this.kernel.execute(cell.source, {
       signal,
-      source: "cell",
       onEvent: apply,
       onInput: async (request) => {
         const value = await this.waitForInput(path, cell.id, request);

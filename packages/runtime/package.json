@@ -3,23 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Kernel, RPC router, nbformat model, files and session for the MolCrafts playground.",
+  "description": "Python kernel (Pyodide worker), notebook model, workspace files and widget model for the MolCrafts playground.",
   "license": "BSD-3-Clause",
   "exports": {
-    ".": "./src/index.ts",
-    "./kernel": "./src/kernel/index.ts"
-  },
-  "dependencies": {
-    "@jupyterlab/services": "7.6.0",
-    "@jupyterlite/pyodide-kernel": "0.8.6",
-    "@lumino/signaling": "2.1.6"
+    ".": "./src/index.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
+    "pyodide": "314.0.6",
     "typescript": "5.8.3"
   },
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts",
+    "test:pyodide": "node --experimental-strip-types --test --test-timeout=600000 test/pyodide/*.e2e.ts",
     "typecheck": "tsc --noEmit",
     "gen:py": "node scripts/gen-py.mjs",
     "test:py": "python3 -m pytest -q -p no:cacheprovider py/tests"

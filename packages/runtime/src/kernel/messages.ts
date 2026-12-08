@@ -1,12 +1,20 @@
 /**
- * Jupyter messages from the kernel, read defensively.
+ * Reading what Python sends.
  *
- * The worker builds these from Python objects, so every field is checked
- * before it becomes an {@link IopubEvent}. Anything malformed is dropped
- * rather than half-rendered.
+ * The kernel writes `{type: "output", parent, event}` for everything a cell
+ * shows and `{type: "comm", parent, msg_type, content, metadata}` for comm
+ * traffic. The JSON crosses a trust boundary only in the sense that a bug on
+ * the Python side must not crash the page, so each shape is checked and a
+ * malformed message is reported as null.
  */
 
-import type { IopubEvent } from "../outputs.ts";
+import type { JsonObject, MimeBundle } from "../notebook/nbformat.ts";
+import type { IopubEvent } from "../notebook/outputs.ts";
+import type { CommMessage } from "./comm.ts";
+
+export type KernelMessage =
+  | { readonly type: "output"; readonly parent: string | null; readonly event: IopubEvent }
+  | { readonly type: "comm"; readonly comm: CommMessage };
 
 type Loose = Record<string, unknown>;
 
@@ -14,68 +22,85 @@ function isObject(value: unknown): value is Loose {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** `msg_id` of the request this message answers, if any. */
-export function parentId(message: unknown): string | null {
-  if (!isObject(message) || !isObject(message.parent_header)) return null;
-  const id = message.parent_header.msg_id;
-  return typeof id === "string" && id.length > 0 ? id : null;
+function objectOr(value: unknown): JsonObject {
+  return isObject(value) ? value : {};
 }
 
-export function messageType(message: unknown): string | null {
-  if (!isObject(message) || !isObject(message.header)) return null;
-  const type = message.header.msg_type;
-  return typeof type === "string" ? type : null;
+function transientOf(value: unknown): { display_id?: string } | undefined {
+  if (!isObject(value) || typeof value.display_id !== "string") return undefined;
+  return { display_id: value.display_id };
 }
 
-function displayId(content: Loose): { display_id: string } | undefined {
-  const transient = content.transient;
-  if (!isObject(transient) || typeof transient.display_id !== "string") return undefined;
-  return { display_id: transient.display_id };
-}
-
-function bundle(content: Loose): { data: Loose; metadata: Loose } | null {
-  if (!isObject(content.data)) return null;
-  return { data: content.data, metadata: isObject(content.metadata) ? content.metadata : {} };
-}
-
-/** The output event an iopub message carries, or null. */
-export function toIopubEvent(message: unknown): IopubEvent | null {
-  if (!isObject(message) || message.channel !== "iopub" || !isObject(message.content)) return null;
-  const content = message.content;
-  switch (messageType(message)) {
-    case "stream": {
-      if (typeof content.text !== "string") return null;
-      return { type: "stream", name: content.name === "stderr" ? "stderr" : "stdout", text: content.text };
-    }
-    case "display_data": {
-      const parts = bundle(content);
-      if (!parts) return null;
-      const transient = displayId(content);
-      return transient ? { type: "display_data", ...parts, transient } : { type: "display_data", ...parts };
-    }
+export function readIopubEvent(raw: unknown): IopubEvent | null {
+  if (!isObject(raw)) return null;
+  switch (raw.type) {
+    case "stream":
+      if ((raw.name !== "stdout" && raw.name !== "stderr") || typeof raw.text !== "string") return null;
+      return { type: "stream", name: raw.name, text: raw.text };
+    case "display_data":
     case "update_display_data": {
-      const parts = bundle(content);
-      const transient = displayId(content);
-      return parts && transient ? { type: "update_display_data", ...parts, transient } : null;
+      if (!isObject(raw.data)) return null;
+      const transient = transientOf(raw.transient);
+      return {
+        type: raw.type,
+        data: raw.data as MimeBundle,
+        metadata: objectOr(raw.metadata),
+        ...(transient ? { transient } : {}),
+      };
     }
     case "execute_result": {
-      const parts = bundle(content);
-      if (!parts) return null;
-      const count = typeof content.execution_count === "number" ? content.execution_count : null;
-      const transient = displayId(content);
-      const event = { type: "execute_result" as const, execution_count: count, ...parts };
-      return transient ? { ...event, transient } : event;
+      if (!isObject(raw.data)) return null;
+      const transient = transientOf(raw.transient);
+      return {
+        type: "execute_result",
+        execution_count: typeof raw.execution_count === "number" ? raw.execution_count : null,
+        data: raw.data as MimeBundle,
+        metadata: objectOr(raw.metadata),
+        ...(transient ? { transient } : {}),
+      };
     }
     case "error":
       return {
         type: "error",
-        ename: String(content.ename ?? "Error"),
-        evalue: String(content.evalue ?? ""),
-        traceback: Array.isArray(content.traceback) ? content.traceback.map(String) : [],
+        ename: String(raw.ename ?? "Error"),
+        evalue: String(raw.evalue ?? ""),
+        traceback: Array.isArray(raw.traceback) ? raw.traceback.map(String) : [],
       };
     case "clear_output":
-      return { type: "clear_output", wait: content.wait === true };
+      return { type: "clear_output", wait: raw.wait === true };
     default:
       return null;
   }
+}
+
+const COMM_TYPES = new Set(["comm_open", "comm_msg", "comm_close"]);
+
+export function readKernelMessage(json: string, buffers: readonly Uint8Array[]): KernelMessage | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!isObject(raw)) return null;
+  const parent = typeof raw.parent === "string" ? raw.parent : null;
+  if (raw.type === "output") {
+    const event = readIopubEvent(raw.event);
+    return event ? { type: "output", parent, event } : null;
+  }
+  if (raw.type !== "comm" || typeof raw.msg_type !== "string" || !COMM_TYPES.has(raw.msg_type)) return null;
+  const content = objectOr(raw.content);
+  if (typeof content.comm_id !== "string" || content.comm_id === "") return null;
+  return {
+    type: "comm",
+    comm: {
+      type: raw.msg_type as CommMessage["type"],
+      commId: content.comm_id,
+      targetName: typeof content.target_name === "string" ? content.target_name : null,
+      data: objectOr(content.data),
+      metadata: objectOr(raw.metadata),
+      buffers: buffers.map((buffer) => new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)),
+      parentId: parent,
+    },
+  };
 }

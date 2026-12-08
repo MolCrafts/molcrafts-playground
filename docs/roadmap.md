@@ -8,11 +8,11 @@ MolVis plugin mounts the same packages instead of keeping its own copy.
 
 | Package | Role | Depends on |
 |---------|------|------------|
-| `@molcrafts/playground-runtime` | Kernel, RPC router, nbformat model, documents, session, persistence. No React. | `@jupyterlite/pyodide-kernel` |
+| `@molcrafts/playground-runtime` | Kernel (own Pyodide worker and IPython), RPC router, nbformat model, documents, workspace, persistence. No React. | Pyodide (loaded at run time) |
 | `@molcrafts/playground-notebook` | React notebook: cells, editor, outputs, keyboard, file browser, workbench. | runtime, `@molcrafts/ui`, CodeMirror 6 |
-| `site/` | play.molcrafts.org. Builds a kernel with `standalonePolicy` and mounts the workbench. | notebook |
+| `site/` | play.molcrafts.org. Builds a kernel with its package list and mounts the workbench. | notebook |
 
-The MolVis plugin will build its own kernel with `molvisPluginPolicy`,
+The MolVis plugin will build its own kernel with molvis pinned to its page,
 mount its RPC router under `molvis.`, and render the notebook package.
 
 ## Phases
@@ -26,7 +26,7 @@ mount its RPC router under `molvis.`, and render the notebook package.
 3. **Kernel protocol.** Streaming execute, `input()`, completion,
    inspection, `is_complete`, restart, interrupt.
 4. **RPC router.** Worker → page calls route by method name. Handlers and
-   sub-routers mount under a prefix. The Python bridge ships in the runtime.
+   sub-routers mount under a prefix. The Python side ships in the runtime.
 5. **Files in Python.** The file browser and Python's `open()` see the same
    files (the kernel drive is backed by the document store).
 6. **Persistence.** Autosave the session to IndexedDB, restore on load.
@@ -44,14 +44,25 @@ One kernel serves every notebook on the page. JupyterLite starts one per
 notebook; here that would be one Pyodide boot and micropip install each, and
 the MolVis plugin needs a single stage.
 
-## Status (2026-10-15)
+## Status (2026-12-08)
+
+The runtime's kernel is rewritten: the worker, the protocol and the Python
+package `playground_kernel` are the runtime's own, on Pyodide 314 and
+IPython 9, without JupyterLite. Start-up reports each step and each package,
+and a failure names its cause. Tested end to end on real Pyodide
+(`test:pyodide`). The notebook and the site are next: a rewrite on
+`@molcrafts/ui` 0.2 and Fluent UI after the
+[Figma design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH). Until
+then they do not build against the new runtime.
+
+## Status of the first notebook (2026-10-15)
 
 Done and checked in the browser: phases 1–9.
 
 - Streaming outputs, `\r` progress lines, `clear_output`, `update_display`.
 - `input()` / `getpass()`, Tab completion, Shift+Tab help.
 - Interrupt raises `KeyboardInterrupt` in the running cell, also while it
-  sleeps or prints. The bundled JupyterLite kernel cannot interrupt.
+  sleeps or prints.
 - Python `open()` and the file browser share files; the session survives
   reloads.
 - Command/edit mode with the Jupyter keys, Markdown with KaTeX, menus and

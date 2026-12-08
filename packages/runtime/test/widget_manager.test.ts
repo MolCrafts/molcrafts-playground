@@ -10,8 +10,8 @@ import type {
   OutputHook,
   SentComm,
 } from "../src/kernel/comm.ts";
-import type { JsonObject } from "../src/nbformat.ts";
-import type { IopubEvent } from "../src/outputs.ts";
+import type { JsonObject } from "../src/notebook/nbformat.ts";
+import type { IopubEvent } from "../src/notebook/outputs.ts";
 import { WidgetManager, outputsOf, widgetViewModelId } from "../src/widgets/manager.ts";
 
 interface Sent {

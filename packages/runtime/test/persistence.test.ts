@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import { DocumentStore } from "../src/documents.ts";
-import { Autosave, MemorySessionStorage, restoreSession } from "../src/persistence.ts";
-import { PlaygroundSession } from "../src/session.ts";
+import { DocumentStore } from "../src/files/store.ts";
+import { Autosave, MemoryWorkspaceStorage, restoreWorkspace } from "../src/files/persistence.ts";
+import { Workspace } from "../src/files/workspace.ts";
 
 test("changes are written once after a quiet period", async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
-    const session = new PlaygroundSession(new DocumentStore());
-    const storage = new MemorySessionStorage();
+    const session = new Workspace(new DocumentStore());
+    const storage = new MemoryWorkspaceStorage();
     const autosave = new Autosave(session, storage, { delay: 500, now: () => 7 });
     session.createNotebook("a.ipynb");
     session.store.writeText("b.txt", "b");
@@ -26,8 +26,8 @@ test("changes are written once after a quiet period", async () => {
 });
 
 test("flush writes a waiting change at once; dispose flushes and stops", async () => {
-  const session = new PlaygroundSession(new DocumentStore());
-  const storage = new MemorySessionStorage();
+  const session = new Workspace(new DocumentStore());
+  const storage = new MemoryWorkspaceStorage();
   const autosave = new Autosave(session, storage, { delay: 60_000 });
   session.store.writeText("x.txt", "1");
   await autosave.flush();
@@ -43,9 +43,9 @@ test("flush writes a waiting change at once; dispose flushes and stops", async (
 });
 
 test("a failed write is reported", async () => {
-  const session = new PlaygroundSession(new DocumentStore());
+  const session = new Workspace(new DocumentStore());
   const errors: unknown[] = [];
-  const storage = new MemorySessionStorage();
+  const storage = new MemoryWorkspaceStorage();
   storage.save = async () => {
     throw new Error("quota");
   };
@@ -56,8 +56,8 @@ test("a failed write is reported", async () => {
 });
 
 test("restore brings back files and tabs, skipping missing ones", async () => {
-  const session = new PlaygroundSession(new DocumentStore());
-  const storage = new MemorySessionStorage();
+  const session = new Workspace(new DocumentStore());
+  const storage = new MemoryWorkspaceStorage();
   const autosave = new Autosave(session, storage);
   session.createNotebook("a.ipynb");
   session.store.writeText("notes/b.md", "# b");
@@ -66,22 +66,22 @@ test("restore brings back files and tabs, skipping missing ones", async () => {
   await autosave.flush();
   const record = (await storage.load())!;
   const broken = { ...record, layout: { ...record.layout, panes: [{ ...record.layout.panes[0]!, order: [...record.layout.panes[0]!.order, "gone.txt"] }] } };
-  const restored = restoreSession(broken);
+  const restored = restoreWorkspace(broken);
   assert.deepEqual(restored.panes[0]?.order, ["a.ipynb", "notes/b.md"]);
   assert.equal(restored.activePath, "a.ipynb");
   assert.equal(restored.store.readText("notes/b.md"), "# b");
 });
 
 test("restore keeps a split layout", async () => {
-  const session = new PlaygroundSession(new DocumentStore());
-  const storage = new MemorySessionStorage();
+  const session = new Workspace(new DocumentStore());
+  const storage = new MemoryWorkspaceStorage();
   const autosave = new Autosave(session, storage);
   session.createNotebook("a.ipynb");
   session.createNotebook("b.ipynb");
   session.move("b.ipynb", { newPane: true });
   await autosave.dispose();
   session.store.writeText("c.txt", "");
-  const restored = restoreSession((await storage.load())!);
+  const restored = restoreWorkspace((await storage.load())!);
   assert.deepEqual(restored.panes.map((pane) => pane.order), [["a.ipynb"], ["b.ipynb"]]);
   assert.equal(restored.focusedPaneId, session.focusedPaneId);
   restored.move("a.ipynb", { paneId: restored.panes[1]!.id, index: 0 });

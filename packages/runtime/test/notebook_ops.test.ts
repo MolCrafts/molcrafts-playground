@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { codeCell, emptyNotebook, markdownCell, type Notebook } from "../src/nbformat.ts";
+import { codeCell, emptyNotebook, markdownCell, type Notebook } from "../src/notebook/nbformat.ts";
 import {
   cloneCells,
   deleteCells,
@@ -10,7 +10,7 @@ import {
   moveCells,
   splitCell,
   updateCell,
-} from "../src/notebook_ops.ts";
+} from "../src/notebook/ops.ts";
 
 function nb(...sources: string[]): Notebook {
   return { ...emptyNotebook(), cells: sources.map((source, index) => codeCell(source, `c${index}`)) };

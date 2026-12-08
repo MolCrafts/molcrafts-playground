@@ -1,5 +1,5 @@
 /**
- * Keep a session across page loads.
+ * Keep a workspace across page loads.
  *
  * {@link Autosave} writes the files and the open tabs a moment after each
  * change, and at once on `flush` (the page calls it on `pagehide`). The
@@ -7,24 +7,24 @@
  * snapshot that fails to load is reported, never silently replaced.
  */
 
-import { DocumentStore, type StoreSnapshot } from "./documents.ts";
-import { PlaygroundSession, type SessionLayout } from "./session.ts";
+import { DocumentStore, type StoreSnapshot } from "./store.ts";
+import { Workspace, type WorkspaceLayout } from "./workspace.ts";
 
-export interface SessionRecord {
+export interface WorkspaceRecord {
   readonly files: StoreSnapshot;
-  readonly layout: SessionLayout;
+  readonly layout: WorkspaceLayout;
   readonly savedAt: number;
 }
 
-export interface SessionStorage {
-  load(): Promise<SessionRecord | null>;
-  save(record: SessionRecord): Promise<void>;
+export interface WorkspaceStorage {
+  load(): Promise<WorkspaceRecord | null>;
+  save(record: WorkspaceRecord): Promise<void>;
   clear(): Promise<void>;
 }
 
-/** Rebuild a session; tabs whose files are missing are dropped. */
-export function restoreSession(record: SessionRecord): PlaygroundSession {
-  const session = new PlaygroundSession(DocumentStore.fromSnapshot(record.files));
+/** Rebuild a workspace; tabs whose files are missing are dropped. */
+export function restoreWorkspace(record: WorkspaceRecord): Workspace {
+  const session = new Workspace(DocumentStore.fromSnapshot(record.files));
   session.restoreLayout(record.layout);
   return session;
 }
@@ -43,10 +43,10 @@ export class Autosave {
   private readonly delay: number;
   private readonly onError: (error: unknown) => void;
   private readonly now: () => number;
-  private readonly session: PlaygroundSession;
-  private readonly storage: SessionStorage;
+  private readonly session: Workspace;
+  private readonly storage: WorkspaceStorage;
 
-  constructor(session: PlaygroundSession, storage: SessionStorage, options: AutosaveOptions = {}) {
+  constructor(session: Workspace, storage: WorkspaceStorage, options: AutosaveOptions = {}) {
     this.session = session;
     this.storage = storage;
     this.delay = options.delay ?? 800;
@@ -79,7 +79,7 @@ export class Autosave {
   }
 
   private write(): Promise<void> {
-    const record: SessionRecord = {
+    const record: WorkspaceRecord = {
       files: this.session.store.toSnapshot(),
       layout: this.session.layout,
       savedAt: this.now(),
@@ -90,15 +90,15 @@ export class Autosave {
 }
 
 /** Test and fallback storage. */
-export class MemorySessionStorage implements SessionStorage {
-  record: SessionRecord | null = null;
+export class MemoryWorkspaceStorage implements WorkspaceStorage {
+  record: WorkspaceRecord | null = null;
   saves = 0;
 
-  async load(): Promise<SessionRecord | null> {
+  async load(): Promise<WorkspaceRecord | null> {
     return this.record ? structuredClone(this.record) : null;
   }
 
-  async save(record: SessionRecord): Promise<void> {
+  async save(record: WorkspaceRecord): Promise<void> {
     this.saves += 1;
     this.record = structuredClone(record);
   }
@@ -109,7 +109,7 @@ export class MemorySessionStorage implements SessionStorage {
 }
 
 /** One record in one IndexedDB object store. */
-export class IndexedDbSessionStorage implements SessionStorage {
+export class IndexedDbWorkspaceStorage implements WorkspaceStorage {
   private readonly database: string;
   private readonly key: string;
 
@@ -118,12 +118,12 @@ export class IndexedDbSessionStorage implements SessionStorage {
     this.key = key;
   }
 
-  async load(): Promise<SessionRecord | null> {
+  async load(): Promise<WorkspaceRecord | null> {
     const value = await this.transact<unknown>("readonly", (store) => store.get(this.key));
-    return value === undefined ? null : (value as SessionRecord);
+    return value === undefined ? null : (value as WorkspaceRecord);
   }
 
-  async save(record: SessionRecord): Promise<void> {
+  async save(record: WorkspaceRecord): Promise<void> {
     await this.transact("readwrite", (store) => store.put(record, this.key));
   }
 

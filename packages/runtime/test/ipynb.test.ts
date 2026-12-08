@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { IpynbError, parseIpynb, serializeIpynb, toIpynbDocument } from "../src/ipynb.ts";
-import { codeCell, emptyNotebook, markdownCell, rawCell, type Notebook } from "../src/nbformat.ts";
+import { IpynbError, parseIpynb, serializeIpynb, toIpynbDocument } from "../src/notebook/ipynb.ts";
+import { codeCell, emptyNotebook, markdownCell, rawCell, type Notebook } from "../src/notebook/nbformat.ts";
 
 function notebook(cells: Notebook["cells"], metadata: Notebook["metadata"] = emptyNotebook().metadata): Notebook {
   return { ...emptyNotebook(), cells, metadata };
@@ -52,8 +52,9 @@ test("drops transient display ids on write", () => {
       },
     ]),
   );
-  assert.equal(text.includes("transient"), false);
-  assert.equal(text.includes("d1"), false);
+  // Cell ids are random, so check the written output, not the whole text.
+  const written = JSON.parse(text).cells[0].outputs[0];
+  assert.deepEqual(written, { output_type: "display_data", data: { "text/plain": ["x"] }, metadata: {} });
 });
 
 test("stripOutputs keeps sources and drops results and counts", () => {

@@ -9,9 +9,9 @@
  */
 
 import type { CommMessage, CommTransport } from "../kernel/comm.ts";
-import { parseOutput } from "../ipynb.ts";
-import type { Output } from "../nbformat.ts";
-import { reduceOutputs, type IopubEvent } from "../outputs.ts";
+import { parseOutput } from "../notebook/ipynb.ts";
+import type { Output } from "../notebook/nbformat.ts";
+import { reduceOutputs, type IopubEvent } from "../notebook/outputs.ts";
 import { putBuffers, readBufferPaths } from "./buffers.ts";
 import { modelRefId, WidgetModel, type ModelChange, type WidgetState } from "./model.ts";
 

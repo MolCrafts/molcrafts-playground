@@ -52,12 +52,16 @@ jobs:
           pnpm build:ui
       - run: npm ci
       - run: npm test
+      # The kernel end to end: real Pyodide 314 on a Node worker thread,
+      # packages from the Pyodide CDN and PyPI.
+      - run: npm run test:pyodide -w packages/runtime
       - run: npm run typecheck
       - run: npm run build
 
-  # packages/runtime/py/playground_bridge.py against fake browser globals.
-  bridge:
-    name: test / python bridge
+  # The parts of packages/runtime/py/playground_kernel that need neither
+  # IPython nor Pyodide; the rest runs in test:pyodide above.
+  python:
+    name: test / python kernel
     needs: context
     if: needs.context.outputs.skip-pr != 'true'
     runs-on: ubuntu-latest
@@ -78,7 +82,7 @@ jobs:
 
   result:
     name: test / result
-    needs: [context, web, bridge, workflow-policy]
+    needs: [context, web, python, workflow-policy]
     if: always()
     runs-on: ubuntu-latest
     steps:
