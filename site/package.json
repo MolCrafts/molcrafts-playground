@@ -1,5 +1,6 @@
 {
   "name": "@molcrafts/playground-site",
+  "license": "BSD-3-Clause",
   "private": true,
   "type": "module",
   "scripts": {

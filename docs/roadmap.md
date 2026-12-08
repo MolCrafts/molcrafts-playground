@@ -74,8 +74,12 @@ Next:
 - The MolVis plugin on these packages (mount its router under `molvis.`).
 - Code-split CodeMirror, KaTeX and the kernel out of the first load
   (one 1.5 MB chunk today).
-- Publish `@molcrafts/ui`, so Pages can build without the sibling checkout.
-  The widgets need its range/vertical `Slider` and the bordered secondary
-  button, both in the unpublished `0.1.0-alpha.1` (molcrafts-ui PR #20).
+- Depend on `@molcrafts/ui` from npm, so Pages can build without the sibling
+  checkout. The widgets need its range/vertical `Slider` and the bordered
+  secondary button, both in `0.1.0-alpha.1` (molcrafts-ui PR #20), which is on
+  npm. The workspace still links the sibling checkout through `file:`
+  dependencies, and that checkout must be at `0.1.0-alpha.1` (molcrafts-ui
+  `master`): `0.2.0-alpha.0` on its `dev` branch retired the controls the
+  notebook imports.
 
 Deferred: CSV and other data-file viewers.
