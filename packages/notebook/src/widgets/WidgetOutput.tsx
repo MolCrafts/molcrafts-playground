@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 
 import { useWidgetManager, useWidgetModel } from "./hooks.ts";
 import { BoundModelView } from "./ModelView.tsx";
+import { Note } from "./views/common.tsx";
 
 export default function WidgetOutput({ modelId, fallback }: { modelId: string; fallback: ReactNode }) {
   const manager = useWidgetManager();
@@ -19,7 +20,7 @@ export default function WidgetOutput({ modelId, fallback }: { modelId: string; f
   return (
     <>
       {fallback}
-      <p className="mcnb-output-note">Widget not connected. Run the cell to bring it back.</p>
+      <Note>Widget not connected. Run the cell to bring it back.</Note>
     </>
   );
 }

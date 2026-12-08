@@ -1,5 +1,5 @@
 /**
- * Moving files between the user's disk and the session store.
+ * Moving files between the user's disk and the workspace store.
  */
 
 import { guessMimetype, isTextMimetype, serializeIpynb, type DocumentStore } from "@molcrafts/playground-runtime";
@@ -35,11 +35,25 @@ function joinPath(dir: string, name: string): string {
 }
 
 /** Write one dropped or picked file into `dir`. Returns its store path. */
+/**
+ * Where an upload named `name` goes in `dir`: the name itself, or
+ * `stem (1).ext`, `stem (2).ext`… when it is taken, so an upload never
+ * replaces a file.
+ */
+export function freePath(store: Pick<DocumentStore, "stat">, dir: string, name: string): string {
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : "";
+  let path = joinPath(dir, name);
+  for (let index = 1; store.stat(path); index += 1) path = joinPath(dir, `${stem} (${index})${ext}`);
+  return path;
+}
+
 export async function uploadFile(store: DocumentStore, dir: string, file: File): Promise<string> {
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new UploadError(`${file.name} is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`);
   }
-  const path = joinPath(dir, file.name);
+  const path = freePath(store, dir, file.name);
   const mimetype = guessMimetype(file.name, "base64");
   if (file.name.endsWith(".ipynb") || isTextMimetype(mimetype) || isTextMimetype(file.type || "")) {
     store.writeText(path, await file.text());
@@ -60,16 +74,25 @@ export function fileBlob(store: DocumentStore, path: string): Blob {
   return file.format === "text" ? new Blob([file.content], { type: file.mimetype }) : new Blob([fromBase64(file.content)], { type: file.mimetype });
 }
 
-/** Save `path` through the browser's download. */
-export function downloadFile(store: DocumentStore, path: string): void {
-  const url = URL.createObjectURL(fileBlob(store, path));
+/** Hand `blob` to the browser's download as `name`. */
+export function saveBlob(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = path.split("/").pop() ?? path;
+  link.download = name;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function saveText(name: string, text: string, type: string): void {
+  saveBlob(name, new Blob([text], { type }));
+}
+
+/** Save `path` through the browser's download. */
+export function downloadFile(store: DocumentStore, path: string): void {
+  saveBlob(path.split("/").pop() ?? path, fileBlob(store, path));
 }
 
 /** `data:` URL for showing an image file. */

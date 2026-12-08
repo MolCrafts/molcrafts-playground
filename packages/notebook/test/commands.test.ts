@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { CommandRegistry, type Command } from "../src/commands.ts";
 
-const command = (id: string, run = () => {}): Command => ({ id, label: id, category: "Run", run });
+const command = (id: string, run = () => {}): Command => ({ id, label: id, category: "Cell", run });
 
 test("registered commands run by id and leave on dispose", () => {
   const registry = new CommandRegistry();

@@ -6,26 +6,41 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { makeStyles, mergeClasses, Text } from "@fluentui/react-components";
+
 import { renderHtmlMath } from "../../render/markdown.ts";
 import { sanitizeHtml } from "../../render/sanitize.ts";
+import { useProseStyles } from "../../render/styles.ts";
 import { cssLength, text } from "../layout.ts";
 import { Described, type ViewProps, type WidgetViewComponent } from "./common.tsx";
 
+const useDisplayStyles = makeStyles({
+  label: { minWidth: 0 },
+  html: { minWidth: 0 },
+  media: { display: "block", maxWidth: "100%" },
+  image: { height: "auto" },
+});
+
 function LabelView({ state }: ViewProps) {
+  const styles = useDisplayStyles();
   return (
     <Described state={state}>
-      <span className="mcnb-w-label">{text(state.value)}</span>
+      <Text block truncate wrap={false} className={styles.label}>
+        {text(state.value)}
+      </Text>
     </Described>
   );
 }
 
 function HtmlView({ state, math }: ViewProps & { math: boolean }) {
+  const styles = useDisplayStyles();
+  const prose = useProseStyles();
   const source = text(state.value);
   const html = useMemo(() => (math ? renderHtmlMath(source, sanitizeHtml) : sanitizeHtml(source)), [source, math]);
   return (
     <Described state={state}>
       {/* Sanitized above; React needs the raw-HTML escape hatch to mount it. */}
-      <div className="mcnb-html mcnb-w-html" dangerouslySetInnerHTML={{ __html: html }} />
+      <div className={mergeClasses(prose.prose, styles.html)} dangerouslySetInnerHTML={{ __html: html }} />
     </Described>
   );
 }
@@ -54,17 +69,18 @@ function useMediaUrl(kind: "image" | "audio" | "video", value: unknown, format: 
 }
 
 function MediaView({ state, kind }: ViewProps & { kind: "image" | "audio" | "video" }) {
+  const styles = useDisplayStyles();
   const src = useMediaUrl(kind, state.value, text(state.format));
   if (!src) return null;
   const size = { width: cssLength(state.width), height: cssLength(state.height) };
-  if (kind === "image") return <img className="mcnb-w-image" alt="" src={src} style={size} />;
+  if (kind === "image") return <img className={mergeClasses(styles.media, styles.image)} alt="" src={src} style={size} />;
   const flags = {
     autoPlay: state.autoplay === true,
     loop: state.loop === true,
     controls: state.controls !== false,
   };
-  if (kind === "audio") return <audio className="mcnb-w-media" src={src} {...flags} />;
-  return <video className="mcnb-w-media" src={src} style={size} {...flags} />;
+  if (kind === "audio") return <audio className={styles.media} src={src} {...flags} />;
+  return <video className={styles.media} src={src} style={size} {...flags} />;
 }
 
 export const DISPLAY_VIEWS: Readonly<Record<string, WidgetViewComponent>> = {

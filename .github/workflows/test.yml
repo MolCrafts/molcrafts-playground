@@ -24,9 +24,10 @@ jobs:
     permissions:
       contents: read
     name: test
-    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@f545bed45f7b6314d81b926fdb7e819f040eeafd
 
-  # The workspace links @molcrafts/ui from ../molcrafts-ui until it is on npm.
+  # The conformance checker is a development tool of molcrafts-ui, run from a
+  # checkout of it; @molcrafts/ui itself comes from npm.
   web:
     name: test / workspace
     needs: context
@@ -34,35 +35,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
-      - uses: MolCrafts/molcrafts-ci/actions/setup-partners@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      - uses: MolCrafts/molcrafts-ci/actions/setup-partners@f545bed45f7b6314d81b926fdb7e819f040eeafd
         with:
           repository: MolCrafts/molcrafts-ui
-          ref: master
+          ref: dev
           path: ../molcrafts-ui
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
         with:
           install: "false"
-      - name: Build @molcrafts/ui
+      - name: Install the conformance checker
         working-directory: ../molcrafts-ui
         run: |
           corepack enable
-          pnpm install --frozen-lockfile
-          pnpm build:ui
+          pnpm install --frozen-lockfile --filter @molcrafts/ui-conformance
       - run: npm ci
       - run: npm test
+      # The kernel end to end: real Pyodide 314 on a Node worker thread,
+      # packages from the Pyodide CDN and PyPI.
+      - run: npm run test:pyodide -w packages/runtime
       - run: npm run typecheck
+      # The static clauses of the MolCrafts Fluent UI constitution.
+      - run: node ../molcrafts-ui/packages/conformance/src/cli.mjs packages/notebook/ui-conformance.json site/ui-conformance.json
       - run: npm run build
 
-  # packages/runtime/py/playground_bridge.py against fake browser globals.
-  bridge:
-    name: test / python bridge
+  # The parts of packages/runtime/py/playground_kernel that need neither
+  # IPython nor Pyodide; the rest runs in test:pyodide above.
+  python:
+    name: test / python kernel
     needs: context
     if: needs.context.outputs.skip-pr != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
       - working-directory: packages/runtime
         run: uvx pytest -q -p no:cacheprovider py/tests
 
@@ -73,11 +79,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/check-workflows@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - uses: MolCrafts/molcrafts-ci/actions/check-workflows@f545bed45f7b6314d81b926fdb7e819f040eeafd
 
   result:
     name: test / result
-    needs: [context, web, bridge, workflow-policy]
+    needs: [context, web, python, workflow-policy]
     if: always()
     runs-on: ubuntu-latest
     steps:

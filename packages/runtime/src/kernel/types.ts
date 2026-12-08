@@ -1,13 +1,53 @@
-import type { MimeBundle } from "../nbformat.ts";
-import type { IopubEvent } from "../outputs.ts";
+import type { MimeBundle } from "../notebook/nbformat.ts";
+import type { IopubEvent } from "../notebook/outputs.ts";
+import type { BootFailure, InstalledPackage, StartStep } from "./protocol.ts";
 
 /**
  * `unstarted` until the first `start`; `dead` when start failed or the
- * worker was disposed. A restart passes through `starting` again.
+ * worker died. A restart passes through `starting` again.
  */
 export type KernelStatus = "unstarted" | "starting" | "idle" | "busy" | "dead";
 
-export type RunSource = "cell" | "console" | "system";
+/** `system`: the kernel's own lines. `python`: output no cell took. */
+export type LogSource = "system" | "python";
+
+export type PackageStatus = "queued" | "installing" | "installed" | "failed";
+
+/** One requirement of the kernel, as the Packages panel shows it. */
+export interface PackageState {
+  readonly requirement: string;
+  readonly status: PackageStatus;
+  /** Set once installed. */
+  readonly installed: InstalledPackage | null;
+  /** Set when it failed: the last line of the error. */
+  readonly error: string | null;
+}
+
+export interface StartProgress {
+  readonly step: StartStep;
+  /** 0 to 1 across the whole start. */
+  readonly fraction: number;
+}
+
+/** Why the kernel is `dead`. */
+export type KernelFailure =
+  | BootFailure
+  /** The page cannot share memory with a worker (no cross-origin isolation). */
+  | { readonly kind: "isolation" }
+  /** The worker crashed or could not load. */
+  | { readonly kind: "worker"; readonly detail: string };
+
+/** Everything a view shows about the kernel; replaced on every change. */
+export interface KernelSnapshot {
+  readonly status: KernelStatus;
+  /** Set while `starting`. */
+  readonly progress: StartProgress | null;
+  readonly packages: readonly PackageState[];
+  /** Python and Pyodide versions, once the kernel has started. */
+  readonly versions: { readonly python: string; readonly pyodide: string } | null;
+  readonly failure: KernelFailure | null;
+  readonly log: readonly KernelLogLine[];
+}
 
 export interface InputRequest {
   readonly prompt: string;
@@ -22,7 +62,6 @@ export interface ExecuteOptions {
   readonly onInput?: (request: InputRequest) => Promise<string>;
   /** Abort before it starts: the reply is `aborted`. */
   readonly signal?: AbortSignal;
-  readonly source?: RunSource;
 }
 
 export type ExecuteReply =
@@ -53,17 +92,10 @@ export type KernelListener = () => void;
 
 export interface KernelLogLine {
   readonly id: string;
-  readonly source: RunSource;
+  readonly source: LogSource;
   readonly level: "info" | "warning" | "error";
   readonly text: string;
   readonly at: number;
-}
-
-export interface KernelAssets {
-  /** `coincident.worker.js`. Cross-origin URLs are fetched into a blob. */
-  readonly workerUrl: string;
-  readonly pipliteWheelUrl: string;
-  readonly pipliteUrls: readonly string[];
 }
 
 export type InspectReply = MimeBundle | null;

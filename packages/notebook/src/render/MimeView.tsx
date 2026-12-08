@@ -3,22 +3,25 @@
  * first when the page has a widget manager.
  */
 
+import { Caption1, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { lazy, Suspense, useMemo } from "react";
 
 import { WIDGET_VIEW_MIME, widgetViewModelId, type JsonObject, type MimeBundle } from "@molcrafts/playground-runtime";
 
 import { useOptionalPlayground } from "../context.tsx";
-
 import { AnsiText } from "./AnsiText.tsx";
 import { JsonView } from "./JsonView.tsx";
 import { renderLatex, renderMarkdown } from "./markdown.ts";
 import { mimeText, preferredMimeType } from "./mime.ts";
 import { sanitizeHtml, sanitizeSvg } from "./sanitize.ts";
+import { useProseStyles, useTextStyles } from "./styles.ts";
 
-function Html({ html, className }: { html: string; className: string }) {
-  // Sanitized above; React needs the raw-HTML escape hatch to mount it.
-  return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
-}
+const useStyles = makeStyles({
+  html: { maxWidth: "100%", overflowX: "auto" },
+  image: { display: "block", maxWidth: "100%", height: "auto" },
+  // Plots are drawn for a white page; keep them on one in dark mode too.
+  figure: { display: "inline-block", maxWidth: "100%", backgroundColor: tokens.colorNeutralBackgroundStatic, lineHeight: 0 },
+});
 
 function imageSize(metadata: JsonObject, mime: string): { width?: number; height?: number } {
   const entry = metadata[mime];
@@ -53,6 +56,9 @@ export function MimeView({ bundle, metadata = {} }: { bundle: MimeBundle; metada
 }
 
 function StaticMimeView({ bundle, metadata }: { bundle: MimeBundle; metadata: JsonObject }) {
+  const styles = useStyles();
+  const prose = useProseStyles();
+  const text = useTextStyles();
   const mime = preferredMimeType(bundle);
   const value = mime ? bundle[mime] : undefined;
   const html = useMemo(() => {
@@ -63,14 +69,19 @@ function StaticMimeView({ bundle, metadata }: { bundle: MimeBundle; metadata: Js
     return null;
   }, [mime, value]);
 
-  if (!mime) return <p className="mcnb-output-note">No renderer for {Object.keys(bundle).join(", ")}.</p>;
-  if (html !== null) {
-    const kind = mime === "text/markdown" ? "mcnb-markdown" : mime === "image/svg+xml" ? "mcnb-svg" : "mcnb-html";
-    return <Html html={html} className={kind} />;
+  if (!mime) return <Caption1 className={text.note}>No renderer for {Object.keys(bundle).join(", ")}.</Caption1>;
+  if (mime === "image/svg+xml" && html !== null) {
+    // Sanitized above; React needs the raw-HTML escape hatch to mount it.
+    return <div className={styles.figure} dangerouslySetInnerHTML={{ __html: html }} />;
   }
+  if (html !== null) return <div className={mergeClasses(prose.prose, styles.html)} dangerouslySetInnerHTML={{ __html: html }} />;
   if (mime.startsWith("image/")) {
     const size = imageSize(metadata, mime);
-    return <img className="mcnb-image" alt="" src={`data:${mime};base64,${mimeText(value).trim()}`} {...size} />;
+    return (
+      <span className={styles.figure}>
+        <img className={styles.image} alt="" src={`data:${mime};base64,${mimeText(value).trim()}`} {...size} />
+      </span>
+    );
   }
   if (mime === "application/json") return <JsonView value={value} />;
   return <AnsiText text={mimeText(value)} />;

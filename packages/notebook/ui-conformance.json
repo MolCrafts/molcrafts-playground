@@ -1,0 +1,24 @@
+{
+  "host": "react",
+  "roots": [
+    "src"
+  ],
+  "libraries": {
+    "@codemirror/view": "code editor for cells and text files; Fluent has no code editor",
+    "@codemirror/state": "code editor state",
+    "@codemirror/language": "code editor syntax highlighting",
+    "@codemirror/autocomplete": "kernel completion in the code editor",
+    "@codemirror/commands": "code editor key bindings",
+    "@codemirror/search": "find in a cell",
+    "@codemirror/lang-python": "Python syntax",
+    "@codemirror/lang-markdown": "Markdown syntax",
+    "@codemirror/lang-json": "JSON syntax",
+    "@lezer/highlight": "syntax highlight tags for the code editor",
+    "katex": "TeX math in Markdown and LaTeX outputs, rendered as MathML"
+  },
+  "brand": "src/theme/brand.ts",
+  "scientificColor": {
+    "src/render/ansi.ts": "ANSI 256-color and 24-bit colors from program output",
+    "src/render/AnsiText.tsx": "24-bit colors carried by program output"
+  }
+}

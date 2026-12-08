@@ -10,7 +10,7 @@
  */
 
 import type { SentComm } from "../kernel/comm.ts";
-import type { JsonObject } from "../nbformat.ts";
+import type { JsonObject } from "../notebook/nbformat.ts";
 import { removeBuffers } from "./buffers.ts";
 
 export type WidgetState = Readonly<Record<string, unknown>>;

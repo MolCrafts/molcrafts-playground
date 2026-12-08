@@ -1,6 +1,6 @@
 # MolCrafts Playground
 
-Browser JupyterLab. The Python kernel is Pyodide.
+A notebook workspace in the browser. The Python kernel is Pyodide.
 
 Installed when the kernel starts, at the latest versions on PyPI:
 

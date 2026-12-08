@@ -30,10 +30,10 @@ export interface ViewState {
   readonly selection: SelectionState;
   /** Markdown cells showing their source instead of the rendered text. */
   readonly unrendered: ReadonlySet<string>;
-  readonly lineNumbers: boolean;
 }
 
-export type ViewEffect = "help" | "save" | "palette" | "confirm-restart";
+/** What the page does for a command: dialogs, the palette, settings. */
+export type ViewEffect = "help" | "save" | "palette" | "confirm-restart" | "toggle-line-numbers";
 
 export interface ActionResult {
   readonly view: ViewState;
@@ -149,8 +149,6 @@ export class NotebookActions {
       case "toggle-output":
         this.toggleOutputs(picked);
         return { view };
-      case "toggle-line-numbers":
-        return { view: { ...view, lineNumbers: !view.lineNumbers } };
       case "interrupt":
         this.runner.interrupt();
         return { view };
@@ -159,6 +157,7 @@ export class NotebookActions {
       case "save":
       case "help":
       case "palette":
+      case "toggle-line-numbers":
         return { view, effect: command };
       case "split":
         return { view };
