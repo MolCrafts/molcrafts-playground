@@ -1,4 +1,4 @@
-"""``wire`` and ``streams`` import nothing from IPython or Pyodide, so they
+"""``wire``, ``streams`` and ``tracebacks`` import nothing from IPython or Pyodide, so they
 run on CPython. The rest of the kernel is tested in real Pyodide by
 ``npm run test:pyodide``."""
 

@@ -30,6 +30,7 @@ from IPython.utils.tokenutil import token_at_cursor
 from . import comms, rpc
 from .display import KernelDisplayHook, KernelDisplayPublisher
 from .streams import OutStream
+from .tracebacks import without_innermost
 from .wire import dumps
 
 __all__ = ["Kernel", "KernelShell"]
@@ -47,6 +48,20 @@ class KernelShell(InteractiveShell):
     displayhook_class = traitlets.Type(KernelDisplayHook)
     #: ipywidgets' Output widget reads ``get_ipython().kernel.get_parent()``.
     kernel = traitlets.Any(None)
+
+    def showtraceback(
+        self,
+        exc_tuple: tuple[type[BaseException], BaseException, Any] | None = None,
+        filename: str | None = None,
+        tb_offset: int | None = None,
+        exception_only: bool = False,
+        running_compiled_code: bool = False,
+    ) -> None:
+        """An interrupt's traceback ends in the cell, not in ``Kernel._on_sigint``."""
+        etype, value, tb = exc_tuple if exc_tuple is not None else sys.exc_info()
+        if etype is not None and issubclass(etype, KeyboardInterrupt):
+            exc_tuple = (etype, value, without_innermost(tb, Kernel._on_sigint.__code__))
+        super().showtraceback(exc_tuple, filename, tb_offset, exception_only, running_compiled_code)
 
     def _showtraceback(self, etype: type, evalue: BaseException, stb: list[str]) -> None:
         self.kernel.report_error(etype, evalue, stb)
@@ -240,7 +255,6 @@ class Kernel:
         it lands inside the cell. The page clears the buffer when the run
         ends.
         """
-        __tracebackhide__ = True
         if _in_cell(frame):
             raise KeyboardInterrupt
         if self._interrupt_view is not None:
