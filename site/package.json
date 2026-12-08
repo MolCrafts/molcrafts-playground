@@ -13,7 +13,7 @@
     "@fluentui/react-icons": "2.0.347",
     "@molcrafts/playground-notebook": "0.1.0",
     "@molcrafts/playground-runtime": "0.1.0",
-    "@molcrafts/ui": "file:../../molcrafts-ui/packages/ui",
+    "@molcrafts/ui": "0.2.0-alpha.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },

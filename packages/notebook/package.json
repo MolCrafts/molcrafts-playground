@@ -38,7 +38,7 @@
   "devDependencies": {
     "@fluentui/react-components": "9.75.3",
     "@fluentui/react-icons": "2.0.347",
-    "@molcrafts/ui": "file:../../../molcrafts-ui/packages/ui",
+    "@molcrafts/ui": "0.2.0-alpha.0",
     "@types/node": "24.10.1",
     "@types/react": "19.2.8",
     "@types/react-dom": "19.2.3",

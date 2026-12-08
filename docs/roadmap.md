@@ -66,8 +66,6 @@ reports only failures, which show as an error bar.
 
 Next:
 
-- Publish `@molcrafts/ui` 0.2 to npm and depend on it from the registry, so
-  Pages can build without the sibling checkout.
 - The MolVis plugin on these packages (mount its router under `molvis.`).
 - Update the example notebooks to the current molpy API
   (`mp.io.smiles.SmilesIr` can no longer be constructed).

@@ -26,8 +26,8 @@ jobs:
     name: test
     uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@f545bed45f7b6314d81b926fdb7e819f040eeafd
 
-  # The workspace links @molcrafts/ui from ../molcrafts-ui (a file: dependency)
-  # at its 0.2.0-alpha.0 interface, on molcrafts-ui dev and not yet on npm.
+  # The conformance checker is a development tool of molcrafts-ui, run from a
+  # checkout of it; @molcrafts/ui itself comes from npm.
   web:
     name: test / workspace
     needs: context
@@ -44,12 +44,11 @@ jobs:
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
         with:
           install: "false"
-      - name: Build @molcrafts/ui
+      - name: Install the conformance checker
         working-directory: ../molcrafts-ui
         run: |
           corepack enable
-          pnpm install --frozen-lockfile
-          pnpm build:ui
+          pnpm install --frozen-lockfile --filter @molcrafts/ui-conformance
       - run: npm ci
       - run: npm test
       # The kernel end to end: real Pyodide 314 on a Node worker thread,

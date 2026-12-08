@@ -26,24 +26,16 @@ The packages are at version 0.1.0 and are not published to npm. On `dev` the
 runtime has its own kernel (a Pyodide worker and IPython, without
 JupyterLite), and the notebook and the site are built on Fluent UI 9 and
 `@molcrafts/ui` 0.2 after the
-[design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH). The notebook
-takes `@molcrafts/ui` from a sibling checkout until 0.2 is on npm.
+[design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH).
 
 ## Building molcrafts-playground
 
-Node.js 22 and npm are required, and pnpm for the sibling
-[molcrafts-ui](https://github.com/MolCrafts/molcrafts-ui) checkout, whose
-`@molcrafts/ui` package must be built first. The notebook uses the
-`0.2.0-alpha.0` interface of that package, which is the `dev` branch of
-molcrafts-ui.
+Node.js 22 and npm are required. `@molcrafts/ui` 0.2.0-alpha.0 comes from
+npm.
 
 ```bash
 git clone https://github.com/MolCrafts/molcrafts-playground.git
-git clone -b dev https://github.com/MolCrafts/molcrafts-ui.git
-cd molcrafts-ui
-pnpm install --frozen-lockfile
-pnpm build:ui
-cd ../molcrafts-playground
+cd molcrafts-playground
 ./scripts/build.sh
 ```
 
@@ -61,7 +53,10 @@ cross-origin isolation headers as the deployment, and `npm test` runs the unit
 tests of both packages.
 `node ../molcrafts-ui/packages/conformance/src/cli.mjs packages/notebook/ui-conformance.json site/ui-conformance.json`
 checks the notebook and the site against the static clauses of the MolCrafts
-Fluent UI constitution. The kernel itself is tested end to end, on Pyodide 314
+Fluent UI constitution. The checker is a development tool of
+[molcrafts-ui](https://github.com/MolCrafts/molcrafts-ui) and is not on npm:
+it runs from a checkout beside this one, after
+`pnpm install --filter @molcrafts/ui-conformance` there. The kernel itself is tested end to end, on Pyodide 314
 from the `pyodide` npm package in a Node worker thread, with
 `npm run test:pyodide -w @molcrafts/playground-runtime`; it downloads packages
 from the Pyodide CDN and PyPI. The parts of the Python package that need
@@ -82,9 +77,7 @@ them for the shared memory through which a running cell is interrupted.
 
 The published site is <https://molcrafts-playground.pages.dev/>. It is built
 from `master`, which still holds the JupyterLite deployment; the notebook
-workspace described here is on `dev`. `scripts/build.sh` stops when the
-sibling molcrafts-ui checkout is absent, so a Pages build of the workspace
-requires `@molcrafts/ui` to be taken from the npm registry instead.
+workspace described here is on `dev`.
 `play.molcrafts.org` is the hostname reserved for the site and does not
 resolve yet.
 

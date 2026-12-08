@@ -17,9 +17,8 @@ export default defineConfig({
     entry: { index: "./src/main.tsx" },
   },
   resolve: {
-    // @molcrafts/ui is linked from a sibling checkout with its own
-    // node_modules: two Reacts break every hook, and two Fluents split the
-    // theme context.
+    // One React and one Fluent for the whole workspace: two Reacts break
+    // every hook, and two Fluents split the theme context.
     dedupe: ["react", "react-dom", "@fluentui/react-components", "@fluentui/react-icons"],
   },
   server: { port: 4174, headers: ISOLATION },
