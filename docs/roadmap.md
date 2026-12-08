@@ -50,10 +50,29 @@ The runtime's kernel is rewritten: the worker, the protocol and the Python
 package `playground_kernel` are the runtime's own, on Pyodide 314 and
 IPython 9, without JupyterLite. Start-up reports each step and each package,
 and a failure names its cause. Tested end to end on real Pyodide
-(`test:pyodide`). The notebook and the site are next: a rewrite on
-`@molcrafts/ui` 0.2 and Fluent UI after the
-[Figma design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH). Until
-then they do not build against the new runtime.
+(`test:pyodide`).
+
+The notebook and the site are rewritten on Fluent UI 9 and `@molcrafts/ui`
+0.2 after the [Figma design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH):
+Griffel styles only (no stylesheet, so a shadow root can host it), a
+workbench with command search, Files, Outline and Packages panels, a kernel
+log, Settings, and a layout that folds for narrow windows. Checked in the
+browser at 1440, 1024, 768 and 390 pixels wide and at 200% zoom, light and
+dark; the conformance checker of molcrafts-ui reports no findings.
+
+Departures from the design: Settings has no Editor page (its options are
+under Appearance), and the status bar has no "Saved" item, because autosave
+reports only failures, which show as an error bar.
+
+Next:
+
+- Publish `@molcrafts/ui` 0.2 to npm and depend on it from the registry, so
+  Pages can build without the sibling checkout.
+- The MolVis plugin on these packages (mount its router under `molvis.`).
+- Update the example notebooks to the current molpy API
+  (`mp.io.smiles.SmilesIr` can no longer be constructed).
+- Code-split CodeMirror, KaTeX and Fluent out of the first load (one 1.6 MB
+  chunk today).
 
 ## Status of the first notebook (2026-10-15)
 
@@ -79,18 +98,5 @@ Done and checked in the browser: phases 1–9.
 - The kernel log is collapsed to one status line, as in Colab: the kernel
   state and its newest message, rolling in over the last one. Click it to
   open the full log.
-
-Next:
-
-- The MolVis plugin on these packages (mount its router under `molvis.`).
-- Code-split CodeMirror, KaTeX and the kernel out of the first load
-  (one 1.5 MB chunk today).
-- Depend on `@molcrafts/ui` from npm, so Pages can build without the sibling
-  checkout. The widgets need its range/vertical `Slider` and the bordered
-  secondary button, both in `0.1.0-alpha.1` (molcrafts-ui PR #20), which is on
-  npm. The workspace still links the sibling checkout through `file:`
-  dependencies, and that checkout must be at `0.1.0-alpha.1` (molcrafts-ui
-  `master`): `0.2.0-alpha.0` on its `dev` branch retired the controls the
-  notebook imports.
 
 Deferred: CSV and other data-file viewers.

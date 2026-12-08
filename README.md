@@ -23,24 +23,23 @@ of keeping a copy. The aim is a notebook that does what a JupyterLite notebook
 does, except the debugger.
 
 The packages are at version 0.1.0 and are not published to npm. On `dev` the
-runtime has a new kernel (its own Pyodide worker and IPython, without
-JupyterLite); the notebook and the site are being rewritten on it and on
+runtime has its own kernel (a Pyodide worker and IPython, without
+JupyterLite), and the notebook and the site are built on Fluent UI 9 and
 `@molcrafts/ui` 0.2 after the
-[design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH), and do not
-build until then. The notebook takes `@molcrafts/ui` from a sibling checkout.
+[design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH). The notebook
+takes `@molcrafts/ui` from a sibling checkout until 0.2 is on npm.
 
 ## Building molcrafts-playground
 
 Node.js 22 and npm are required, and pnpm for the sibling
 [molcrafts-ui](https://github.com/MolCrafts/molcrafts-ui) checkout, whose
 `@molcrafts/ui` package must be built first. The notebook uses the
-`0.1.0-alpha.1` interface of that package, which is the `master` branch of
-molcrafts-ui; `0.2.0-alpha.0` on its `dev` branch no longer has these
-controls.
+`0.2.0-alpha.0` interface of that package, which is the `dev` branch of
+molcrafts-ui.
 
 ```bash
 git clone https://github.com/MolCrafts/molcrafts-playground.git
-git clone https://github.com/MolCrafts/molcrafts-ui.git
+git clone -b dev https://github.com/MolCrafts/molcrafts-ui.git
 cd molcrafts-ui
 pnpm install --frozen-lockfile
 pnpm build:ui
@@ -59,7 +58,10 @@ npm run typecheck
 
 `npm run dev` serves the site at <http://localhost:4174> with the same
 cross-origin isolation headers as the deployment, and `npm test` runs the unit
-tests of both packages. The kernel itself is tested end to end, on Pyodide 314
+tests of both packages.
+`node ../molcrafts-ui/packages/conformance/src/cli.mjs packages/notebook/ui-conformance.json site/ui-conformance.json`
+checks the notebook and the site against the static clauses of the MolCrafts
+Fluent UI constitution. The kernel itself is tested end to end, on Pyodide 314
 from the `pyodide` npm package in a Node worker thread, with
 `npm run test:pyodide -w @molcrafts/playground-runtime`; it downloads packages
 from the Pyodide CDN and PyPI. The parts of the Python package that need
@@ -145,15 +147,25 @@ which is how a host page adds its own methods.
   - Output reduction: stream merging, `clear_output`, `update_display_data`
   - Export of a notebook as a Python script
 - Notebook interface
+  - Fluent UI 9 with the MolCrafts teal theme; styles are Griffel only, so
+    the notebook renders inside a shadow root without a stylesheet
+  - Workbench: application bar, command search, activity rail with the
+    Files, Outline and Packages panels, document tabs, kernel log and status
+    bar with the start-up progress
+  - Fits any window: commands that do not fit fold into a menu, the search
+    becomes a button and the side panel opens over the document in a narrow
+    window
   - Editor: CodeMirror 6 with Python, Markdown and JSON highlighting,
     completion and inspection
-  - Command and edit modes with the Jupyter key bindings, a command palette
-    and a shortcuts dialog
-  - Output renderers: plain and ANSI text, HTML, Markdown, LaTeX, SVG, PNG,
-    JPEG, GIF, WebP, JSON and errors
-  - Document views: notebook, text editor, image, and download for other
-    binary files
-  - Light and dark themes
+  - Command and edit modes with the Jupyter key bindings and a shortcuts
+    dialog
+  - Output renderers: plain and ANSI text, HTML, Markdown, LaTeX (MathML),
+    SVG, PNG, JPEG, GIF, WebP, JSON and errors
+  - Document views: notebook, text editor with Markdown preview, image, and
+    download for other binary files
+  - Settings: theme (system, light or dark), code font size, line numbers,
+    line wrapping, the packages the kernel installs, and resetting the
+    playground
 - Widgets
   - ipywidgets 8 over kernel comms, as a requirement or after
     `%pip install ipywidgets`: sliders,
@@ -165,8 +177,8 @@ which is how a host page adds its own methods.
     `/drive`: the page's changes reach Python before each run, and what
     Python writes comes back after it
   - Upload and download of files and notebooks
-  - Session of files and open tabs saved to IndexedDB and restored on load
-  - Example notebooks written into an empty session on the first visit
+  - Workspace of files and open tabs saved to IndexedDB and restored on load
+  - Example notebooks written into an empty workspace on the first visit
 - Page bridge
   - `playground_kernel.rpc.call`, `invoke` and `methods` in Python
   - `RpcRouter` on the page: `register` for one method and `mount` for a
@@ -192,10 +204,10 @@ scope.
   workspace, persistence and widget manager, without React; `py` holds the
   Python package `playground_kernel` and its tests
 - [`packages/notebook`](packages/notebook): `@molcrafts/playground-notebook`,
-  the React notebook: cells, editor, output renderers, widget views, file
-  browser and workbench
-- [`site`](site): The playground page, which restores the session, builds the
-  kernel and mounts the workbench
+  the React notebook on Fluent UI: cells, editor, output renderers, widget
+  views, side panels, settings and workbench
+- [`site`](site): The playground page, which restores the workspace, builds
+  the kernel and mounts the workbench in the chosen theme
 - [`files`](files): The example notebooks and the session README
 - [`scripts`](scripts): `build.sh`, the build that Cloudflare Pages runs
 - [`docs`](docs): The roadmap

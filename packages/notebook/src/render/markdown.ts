@@ -3,7 +3,7 @@
  *
  * Math is taken out before the Markdown parser sees it (so `_` and `*`
  * inside `$…$` are not emphasis), replaced by `@@n@@` placeholders, and put
- * back as KaTeX HTML afterwards — the same order JupyterLab uses. The
+ * back as MathML from KaTeX afterwards — the same order JupyterLab uses. The
  * result is sanitized by the caller-provided function (DOMPurify in the
  * browser).
  */
@@ -42,7 +42,10 @@ function renderTex(chunk: MathChunk): string {
   return katex.renderToString(chunk.tex, {
     displayMode: chunk.display,
     throwOnError: false,
-    output: "htmlAndMathml",
+    // MathML only: browsers typeset it natively, so no KaTeX stylesheet is
+    // needed, which keeps the notebook free of global CSS (and usable in a
+    // shadow root).
+    output: "mathml",
     trust: false,
   });
 }

@@ -6,14 +6,14 @@
 
 import { Component, type ReactNode } from "react";
 
-import { cn } from "@molcrafts/ui";
-import type { WidgetModel } from "@molcrafts/playground-runtime";
+import { makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import type { WidgetModel, WidgetState } from "@molcrafts/playground-runtime";
 
 import { useModelState, useRefState, useWidgetModel } from "./hooks.ts";
 import { layoutStyle } from "./layout.ts";
 import { ANYWIDGET_VIEWS } from "./views/anywidget.tsx";
-import { Unsupported, type WidgetViewComponent } from "./views/common.tsx";
-import { boxFrameClass, CONTAINER_VIEWS } from "./views/containers.tsx";
+import { NARROW_SCREEN, Note, Unsupported, type WidgetViewComponent } from "./views/common.tsx";
+import { CONTAINER_VIEWS, useBoxFrameClass } from "./views/containers.tsx";
 import { DISPLAY_VIEWS } from "./views/display.tsx";
 import { INPUT_VIEWS } from "./views/inputs.tsx";
 import { PLAY_VIEWS } from "./views/play.tsx";
@@ -53,9 +53,29 @@ const INLINE_VIEWS: ReadonlySet<string> = new Set([
   "LabelView",
 ]);
 
-function frameClass(model: WidgetModel): string | undefined {
+/** Jupyter's inline control width. */
+const INLINE_WIDTH = "400px";
+
+const useFrameStyles = makeStyles({
+  widget: {
+    boxSizing: "border-box",
+    minWidth: 0,
+    maxWidth: "100%",
+    fontFamily: tokens.fontFamilyBase,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+    color: tokens.colorNeutralForeground1,
+  },
+  inline: { width: INLINE_WIDTH, [NARROW_SCREEN]: { width: "100%" } },
+});
+
+/** The frame's own classes: a box's layout, or the inline width for a described control that is not vertical. */
+function useFrameClass(model: WidgetModel, state: WidgetState): string {
+  const styles = useFrameStyles();
   const name = model.viewName;
-  return boxFrameClass(name, model.state) ?? (name && INLINE_VIEWS.has(name) ? "is-inline" : undefined);
+  const box = useBoxFrameClass(name, state);
+  const inline = !box && name !== null && INLINE_VIEWS.has(name) && state.orientation !== "vertical";
+  return mergeClasses(styles.widget, box ?? undefined, inline && styles.inline);
 }
 
 function viewFor(model: WidgetModel): WidgetViewComponent | null {
@@ -74,9 +94,9 @@ class ViewBoundary extends Component<{ name: string; children: ReactNode }, { er
   render() {
     if (this.state.error === null) return this.props.children;
     return (
-      <p className="mcnb-output-note" role="alert">
+      <Note error>
         {this.props.name} failed to draw: {this.state.error}
-      </p>
+      </Note>
     );
   }
 }
@@ -84,10 +104,12 @@ class ViewBoundary extends Component<{ name: string; children: ReactNode }, { er
 function BoundModelView({ model }: { model: WidgetModel }) {
   const state = useModelState(model);
   const layout = useRefState(state.layout);
+  const frame = useFrameClass(model, state);
   const View = viewFor(model);
-  const classes = Array.isArray(state._dom_classes) ? state._dom_classes.filter((name) => typeof name === "string") : [];
+  // `_dom_classes` are Python's `add_class` names: kept verbatim for user CSS and anywidget selectors.
+  const classes = Array.isArray(state._dom_classes) ? state._dom_classes.filter((name): name is string => typeof name === "string") : [];
   return (
-    <div className={cn("mcnb-widget", frameClass(model), ...classes)} style={layoutStyle(layout)} data-widget={model.viewName ?? model.modelName}>
+    <div className={mergeClasses(frame, ...classes)} style={layoutStyle(layout)} data-widget={model.viewName ?? model.modelName}>
       <ViewBoundary name={model.modelName || "Widget"}>
         {View ? <View model={model} state={state} /> : <Unsupported model={model} />}
       </ViewBoundary>

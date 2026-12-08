@@ -33,7 +33,7 @@ test("\\( \\), \\[ \\] and environments are math too", () => {
 test("rendered markdown carries KaTeX output and headings", () => {
   const html = renderMarkdown("# Title\n\nEnergy $E = mc^2$.", { sanitize: identity });
   assert.match(html, /<h1[^>]*>Title<\/h1>/);
-  assert.match(html, /class="katex"/);
+  assert.match(html, /class="katex"><math/);
   assert.doesNotMatch(html, /@@0@@/);
 });
 

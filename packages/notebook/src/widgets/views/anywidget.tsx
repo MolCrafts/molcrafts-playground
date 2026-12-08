@@ -5,10 +5,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { makeStyles } from "@fluentui/react-components";
+
 import { initializeOnce, loadModule, runCleanup, scopedModel } from "../anywidget.ts";
 import { useWidgetManager } from "../hooks.ts";
 import { text } from "../layout.ts";
-import type { ViewProps, WidgetViewComponent } from "./common.tsx";
+import { Note, type ViewProps, type WidgetViewComponent } from "./common.tsx";
+
+const useAnyStyles = makeStyles({
+  host: { minWidth: 0 },
+});
 
 /** `_css` as a stylesheet in the document while the view is mounted. */
 function useWidgetCss(css: string): void {
@@ -23,6 +29,7 @@ function useWidgetCss(css: string): void {
 }
 
 function AnyView({ model, state }: ViewProps) {
+  const styles = useAnyStyles();
   const manager = useWidgetManager();
   const host = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,12 +63,8 @@ function AnyView({ model, state }: ViewProps) {
 
   return (
     <>
-      <div ref={host} className="mcnb-w-anywidget" />
-      {error ? (
-        <p className="mcnb-output-note" role="alert">
-          anywidget failed: {error}
-        </p>
-      ) : null}
+      <div ref={host} className={styles.host} />
+      {error ? <Note error>anywidget failed: {error}</Note> : null}
     </>
   );
 }

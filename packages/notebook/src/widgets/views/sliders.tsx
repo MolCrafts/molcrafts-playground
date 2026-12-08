@@ -4,17 +4,23 @@
  * Every slider is the same control over a list of thumb positions; a spec
  * per model maps positions to traits and back. Log sliders slide over the
  * exponent; selection sliders over the option index.
+ *
+ * Range sliders: Fluent's Slider has one thumb and Fluent has no range
+ * slider, so a range is two linked Fluent Sliders over the same full
+ * `[min, max]` scale, stacked (side by side when vertical), "start" above
+ * "end". Each keeps the order: the start cannot pass the end and the end
+ * cannot pass the start; a drag past the other thumb stops there.
  */
 
-import { useState, type CSSProperties } from "react";
+import { useId, useRef, useState } from "react";
 
-import { cn, Slider } from "@molcrafts/ui";
+import { makeStyles, mergeClasses, ProgressBar, Slider, sliderCSSVars, Text, tokens, type ProgressBarProps } from "@fluentui/react-components";
 import type { WidgetState } from "@molcrafts/playground-runtime";
 
 import { formatNumber } from "../format.ts";
 import { useRefState } from "../hooks.ts";
 import { num, text } from "../layout.ts";
-import { accessibleName, Described, toneClass, type ViewProps, type WidgetViewComponent } from "./common.tsx";
+import { accessibleName, Described, toneOf, type ViewProps, type WidgetViewComponent } from "./common.tsx";
 
 interface SliderSpec {
   readonly positions: (state: WidgetState) => number[];
@@ -99,8 +105,39 @@ const selectionRangeSlider: SliderSpec = {
   },
 };
 
+/** Positions after thumb `index` moved to `value`; a range keeps start ≤ end. */
+function moved(positions: readonly number[], index: number, value: number): number[] {
+  if (positions.length !== 2) return [value];
+  const [low = value, high = value] = positions;
+  return index === 0 ? [Math.min(value, high), high] : [low, Math.max(value, low)];
+}
+
+const VERTICAL_HEIGHT = "200px";
+
+const useSliderStyles = makeStyles({
+  control: { flex: "1 1 auto", display: "flex", alignItems: "center", gap: tokens.spacingHorizontalM, minWidth: 0, width: "100%" },
+  vertical: { flexDirection: "column", gap: tokens.spacingVerticalS, height: VERTICAL_HEIGHT, width: "auto" },
+  thumbs: { flex: "1 1 auto", display: "flex", flexDirection: "column", minWidth: 0 },
+  thumbsVertical: { flexDirection: "row", minHeight: 0, gap: tokens.spacingHorizontalS },
+  slider: { flex: "1 1 auto", minWidth: 0 },
+  sliderVertical: { minHeight: 0, height: "100%" },
+  readout: {
+    flex: "none",
+    minWidth: "48px",
+    fontFamily: tokens.fontFamilyMonospace,
+    fontVariantNumeric: "tabular-nums",
+    color: tokens.colorNeutralForeground3,
+    whiteSpace: "nowrap",
+  },
+  readoutVertical: { minWidth: 0, textAlign: "center" },
+});
+
 function SliderControl({ model, state, spec }: ViewProps & { spec: SliderSpec }) {
+  const styles = useSliderStyles();
+  const firstId = useId();
   const [draft, setDraft] = useState<number[] | null>(null);
+  // The latest uncommitted positions, for the commit that follows in the same gesture.
+  const pending = useRef<number[] | null>(null);
   const style = useRefState(state.style);
   const continuous = state.continuous_update !== false;
   const vertical = state.orientation === "vertical";
@@ -108,28 +145,62 @@ function SliderControl({ model, state, spec }: ViewProps & { spec: SliderSpec })
   const { min, max, step } = spec.bounds(state);
   const name = accessibleName(state, "Value");
   const handle = text(style.handle_color);
+  const disabled = state.disabled === true;
+  const isRange = positions.length === 2;
+  const readout = spec.readout(positions, state);
+
+  const change = (index: number, value: number) => {
+    const next = moved(positions, index, value);
+    if (continuous) {
+      model.update(spec.toState(next, state));
+      return;
+    }
+    pending.current = next;
+    setDraft(next);
+  };
+  const commit = () => {
+    const next = pending.current;
+    if (next === null) return;
+    pending.current = null;
+    setDraft(null);
+    model.update(spec.toState(next, state));
+  };
+
+  const thumb = (position: number, index: number) => (
+    <Slider
+      key={index}
+      id={index === 0 ? firstId : undefined}
+      size="small"
+      className={mergeClasses(styles.slider, vertical && styles.sliderVertical)}
+      value={position}
+      min={min}
+      max={Math.max(min, max)}
+      step={step > 0 ? step : 1}
+      vertical={vertical}
+      disabled={disabled}
+      aria-label={isRange ? `${name}, ${index === 0 ? "start" : "end"}` : name}
+      aria-valuetext={isRange ? undefined : readout}
+      style={handle && !disabled ? { [sliderCSSVars.sliderThumbColorVar]: handle } : undefined}
+      onChange={(_, data) => change(index, data.value)}
+      onPointerUp={commit}
+      onKeyUp={commit}
+      onBlur={commit}
+    />
+  );
+
   return (
-    <Described state={state} vertical={vertical}>
-      <div className={cn("mcnb-w-slider", vertical && "is-vertical")}>
-        <Slider
-          value={positions}
-          min={min}
-          max={Math.max(min, max)}
-          step={step > 0 ? step : 1}
-          orientation={vertical ? "vertical" : "horizontal"}
-          disabled={state.disabled === true}
-          thumbLabels={positions.length === 2 ? [`${name}, start`, `${name}, end`] : [name]}
-          style={handle ? ({ "--mcnb-w-handle": handle } as CSSProperties) : undefined}
-          onValueChange={(next) => {
-            if (continuous) model.update(spec.toState(next, state));
-            else setDraft(next);
-          }}
-          onValueCommit={(next) => {
-            setDraft(null);
-            if (!continuous) model.update(spec.toState(next, state));
-          }}
-        />
-        {state.readout !== false ? <output className="mcnb-w-readout">{spec.readout(positions, state)}</output> : null}
+    <Described state={state} vertical={vertical} labelFor={isRange ? firstId : undefined}>
+      <div className={mergeClasses(styles.control, vertical && styles.vertical)}>
+        {isRange ? (
+          <div className={mergeClasses(styles.thumbs, vertical && styles.thumbsVertical)}>{positions.map(thumb)}</div>
+        ) : (
+          thumb(positions[0] ?? min, 0)
+        )}
+        {state.readout !== false ? (
+          <Text size={200} className={mergeClasses(styles.readout, vertical && styles.readoutVertical)}>
+            {readout}
+          </Text>
+        ) : null}
       </div>
     </Described>
   );
@@ -139,29 +210,57 @@ const sliderView =
   (spec: SliderSpec): WidgetViewComponent =>
   (props) => <SliderControl {...props} spec={spec} />;
 
+/** `bar_style` on Fluent's ProgressBar colors; Fluent has no info color, so info is the brand bar like primary. */
+const PROGRESS_COLORS: Readonly<Record<string, ProgressBarProps["color"]>> = {
+  primary: "brand",
+  info: "brand",
+  success: "success",
+  warning: "warning",
+  danger: "error",
+};
+
+const PROGRESS_LENGTH = "160px";
+
+const useProgressStyles = makeStyles({
+  horizontal: { flex: "1 1 auto", minWidth: 0 },
+  // Fluent's ProgressBar is horizontal only: a vertical bar is the same bar turned a quarter, filling upwards.
+  verticalFrame: { position: "relative", flex: "none", width: "4px", height: PROGRESS_LENGTH },
+  vertical: {
+    position: "absolute",
+    left: 0,
+    top: "100%",
+    width: PROGRESS_LENGTH,
+    transformOrigin: "top left",
+    transform: "rotate(-90deg)",
+  },
+});
+
 function ProgressView({ state }: ViewProps) {
+  const styles = useProgressStyles();
   const style = useRefState(state.style);
   const min = num(state.min, 0);
   const max = num(state.max, 100);
   const value = Math.min(max, Math.max(min, num(state.value, min)));
-  const fraction = max > min ? (value - min) / (max - min) : 0;
   const vertical = state.orientation === "vertical";
   const color = text(style.bar_color);
+  const tone = toneOf(state.bar_style);
+  const bar = (
+    <ProgressBar
+      thickness="large"
+      className={vertical ? styles.vertical : styles.horizontal}
+      value={max > min ? value - min : 0}
+      max={max > min ? max - min : 1}
+      color={tone ? PROGRESS_COLORS[tone] : undefined}
+      bar={color ? { style: { backgroundColor: color } } : undefined}
+      aria-label={accessibleName(state, "Progress")}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+    />
+  );
   return (
     <Described state={state} vertical={vertical}>
-      <div
-        className={cn("mcnb-w-progress", vertical && "is-vertical", toneClass(state.bar_style))}
-        role="progressbar"
-        aria-label={accessibleName(state, "Progress")}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={value}
-      >
-        <div
-          className="mcnb-w-progress-bar"
-          style={{ [vertical ? "height" : "width"]: `${fraction * 100}%`, ...(color ? { background: color } : {}) }}
-        />
-      </div>
+      {vertical ? <div className={styles.verticalFrame}>{bar}</div> : bar}
     </Described>
   );
 }

@@ -1,9 +1,8 @@
 #!/bin/sh
 # Build the static playground into dist/.
 # The workspace is packages/runtime, packages/notebook and site/. It links
-# @molcrafts/ui from the sibling molcrafts-ui checkout (a file: dependency),
-# which must hold the 0.1.0-alpha.1 interface (molcrafts-ui master, also on
-# npm); 0.2.0-alpha.0 on molcrafts-ui dev retired the controls used here.
+# @molcrafts/ui from the sibling molcrafts-ui checkout (a file: dependency) at
+# its 0.2.0-alpha.0 interface (molcrafts-ui dev), which is not yet on npm.
 set -eu
 cd "$(dirname "$0")/.."
 if [ ! -f ../molcrafts-ui/packages/ui/dist/index.js ]; then

@@ -2,15 +2,28 @@
  * Single and multiple selection: dropdown, radio buttons, list box, toggle
  * buttons. ipywidgets syncs the option labels and an `index` (a tuple of
  * indices for `SelectMultiple`); Python maps the index back to the value.
+ * Fluent options carry the index as their value.
  */
 
-import { useId } from "react";
-
-import { Button, cn, NativeSelect } from "@molcrafts/ui";
+import {
+  Dropdown,
+  Listbox,
+  makeStyles,
+  mergeClasses,
+  Option,
+  Radio,
+  RadioGroup,
+  shorthands,
+  tokens,
+  Toolbar,
+  ToolbarRadioButton,
+  ToolbarRadioGroup,
+  Tooltip,
+} from "@fluentui/react-components";
 import type { WidgetState } from "@molcrafts/playground-runtime";
 
 import { num, text } from "../layout.ts";
-import { accessibleName, buttonTone, Described, type ViewProps, type WidgetViewComponent } from "./common.tsx";
+import { accessibleName, Described, keepKeys, useButtonTone, type ViewProps, type WidgetViewComponent } from "./common.tsx";
 
 function labelsOf(state: WidgetState): string[] {
   return Array.isArray(state._options_labels) ? state._options_labels.map(text) : [];
@@ -21,110 +34,154 @@ function indexOf(state: WidgetState): number {
   return typeof state.index === "number" ? state.index : -1;
 }
 
+/** Height of one Fluent option row, for the list box's `rows`. */
+const OPTION_ROW_HEIGHT = "32px";
+
+const useSelectionStyles = makeStyles({
+  field: { flex: "1 1 auto", minWidth: 0, width: "100%" },
+  listbox: {
+    flex: "1 1 auto",
+    minWidth: 0,
+    overflowY: "auto",
+    boxSizing: "border-box",
+    padding: tokens.spacingHorizontalXS,
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}`,
+    borderBottomColor: tokens.colorNeutralStrokeAccessible,
+    borderRadius: tokens.borderRadiusMedium,
+  },
+  listboxDisabled: { ...shorthands.borderColor(tokens.colorNeutralStrokeDisabled) },
+  toggles: { flexWrap: "wrap", gap: tokens.spacingHorizontalXS, padding: 0 },
+});
+
 function DropdownView({ model, state }: ViewProps) {
-  const id = useId();
+  const styles = useSelectionStyles();
   const index = indexOf(state);
+  const labels = labelsOf(state);
   return (
-    <Described state={state} htmlFor={id}>
-      <NativeSelect
-        id={id}
-        className="mcnb-w-select"
-        value={String(index)}
+    <Described state={state}>
+      <Dropdown
+        appearance="underline"
+        size="small"
+        className={styles.field}
+        value={labels[index] ?? ""}
+        selectedOptions={index < 0 ? [] : [String(index)]}
         disabled={state.disabled === true}
         aria-label={accessibleName(state, "Choice")}
-        onChange={(event) => {
-          const next = Number(event.target.value);
-          model.update({ index: next < 0 ? null : next });
+        onOptionSelect={(_, data) => {
+          if (data.optionValue !== undefined) model.update({ index: Number(data.optionValue) });
         }}
       >
-        {index < 0 ? <option value="-1" /> : null}
-        {labelsOf(state).map((label, option) => (
-          <option key={option} value={option}>
+        {labels.map((label, option) => (
+          <Option key={option} value={String(option)} text={label}>
             {label}
-          </option>
+          </Option>
         ))}
-      </NativeSelect>
+      </Dropdown>
     </Described>
   );
 }
 
 function RadioButtonsView({ model, state }: ViewProps) {
-  const name = useId();
   const index = indexOf(state);
   return (
     <Described state={state}>
-      <div className="mcnb-w-radios" role="radiogroup" aria-label={accessibleName(state, "Choice")}>
+      <RadioGroup
+        value={index < 0 ? "" : String(index)}
+        disabled={state.disabled === true}
+        aria-label={accessibleName(state, "Choice")}
+        onChange={(_, data) => model.update({ index: Number(data.value) })}
+      >
         {labelsOf(state).map((label, option) => (
-          <label key={option} className="mcnb-w-radio">
-            <input
-              type="radio"
-              className="mol-focus"
-              name={name}
-              checked={option === index}
-              disabled={state.disabled === true}
-              onChange={() => model.update({ index: option })}
-            />
-            <span>{label}</span>
-          </label>
+          <Radio key={option} value={String(option)} label={label} />
         ))}
-      </div>
+      </RadioGroup>
     </Described>
   );
 }
 
+/**
+ * `Select` and `SelectMultiple` on Fluent's standalone Listbox. Listbox has
+ * no disabled state of its own, so a disabled widget disables every option.
+ */
 function ListBox({ model, state, multiple }: ViewProps & { multiple: boolean }) {
-  const id = useId();
-  const labels = labelsOf(state);
-  const selected = multiple
-    ? (Array.isArray(state.index) ? state.index : []).map(String)
-    : [String(indexOf(state))];
+  const styles = useSelectionStyles();
+  const disabled = state.disabled === true;
+  const selected = multiple ? (Array.isArray(state.index) ? state.index : []).map(String) : indexOf(state) < 0 ? [] : [String(indexOf(state))];
+  const rows = Math.max(2, num(state.rows, 5));
   return (
-    <Described state={state} htmlFor={id}>
-      <select
-        id={id}
-        className="mcnb-w-listbox mol-focus"
-        multiple={multiple}
-        size={Math.max(2, num(state.rows, 5))}
-        value={multiple ? selected : selected[0]}
-        disabled={state.disabled === true}
+    <Described state={state}>
+      <Listbox
+        multiselect={multiple}
+        className={mergeClasses(styles.listbox, disabled && styles.listboxDisabled)}
+        style={{ maxHeight: `calc(${rows} * ${OPTION_ROW_HEIGHT} + 2 * ${tokens.spacingHorizontalXS})` }}
+        selectedOptions={selected}
         aria-label={accessibleName(state, "Choice")}
-        onKeyDown={(event) => event.stopPropagation()}
-        onChange={(event) => {
-          const chosen = [...event.target.selectedOptions].map((option) => Number(option.value));
+        aria-disabled={disabled || undefined}
+        onKeyDown={keepKeys}
+        onOptionSelect={(_, data) => {
+          const chosen = data.selectedOptions.map(Number);
           model.update({ index: multiple ? chosen : (chosen[0] ?? null) });
         }}
       >
-        {labels.map((label, option) => (
-          <option key={option} value={option}>
+        {labelsOf(state).map((label, option) => (
+          <Option key={option} value={String(option)} text={label} disabled={disabled}>
             {label}
-          </option>
+          </Option>
         ))}
-      </select>
+      </Listbox>
     </Described>
   );
 }
 
+/**
+ * Exclusive toggle buttons: a Fluent Toolbar radio group, so arrow keys move
+ * between options. The chosen option is a primary (filled) toggle; the rest
+ * are subtle, tinted by `button_style`.
+ */
 function ToggleButtonsView({ model, state }: ViewProps) {
+  const styles = useSelectionStyles();
+  const tone = useButtonTone(state.button_style);
   const index = indexOf(state);
   const tooltips = Array.isArray(state.tooltips) ? state.tooltips.map(text) : [];
+  const name = accessibleName(state, "Choice");
   return (
     <Described state={state}>
-      <div className="mcnb-w-toggles" role="radiogroup" aria-label={accessibleName(state, "Choice")}>
-        {labelsOf(state).map((label, option) => (
-          <Button
-            key={option}
-            role="radio"
-            aria-checked={option === index}
-            variant={option === index ? "default" : "secondary"}
-            className={cn("mcnb-w-button", option !== index && buttonTone(state.button_style).className)}
-            title={tooltips[option] || undefined}
-            disabled={state.disabled === true}
-            onClick={() => model.update({ index: option })}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <Toolbar
+        size="small"
+        className={styles.toggles}
+        aria-label={name}
+        checkedValues={{ choice: index < 0 ? [] : [String(index)] }}
+        onCheckedValueChange={(_, data) => {
+          const chosen = data.checkedItems[0];
+          if (chosen !== undefined) model.update({ index: Number(chosen) });
+        }}
+      >
+        <ToolbarRadioGroup aria-label={name}>
+          {labelsOf(state).map((label, option) => {
+            const button = (
+              <ToolbarRadioButton
+                key={option}
+                name="choice"
+                value={String(option)}
+                appearance={option === index ? "primary" : "subtle"}
+                className={option === index ? undefined : tone.className}
+                disabled={state.disabled === true}
+              >
+                {label}
+              </ToolbarRadioButton>
+            );
+            const tooltip = tooltips[option];
+            return tooltip ? (
+              <Tooltip key={option} content={tooltip} relationship="description">
+                {button}
+              </Tooltip>
+            ) : (
+              button
+            );
+          })}
+        </ToolbarRadioGroup>
+      </Toolbar>
     </Described>
   );
 }

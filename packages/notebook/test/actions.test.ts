@@ -35,7 +35,6 @@ function setup(...sources: string[]) {
   const view = (activeId: string, anchorId = activeId): ViewState => ({
     selection: { activeId, anchorId, mode: "command" },
     unrendered: new Set(),
-    lineNumbers: false,
   });
   const ids = () => store.readNotebook("n.ipynb").cells.map((cell) => cell.id);
   const sourcesNow = () => store.readNotebook("n.ipynb").cells.map((cell) => cell.source);

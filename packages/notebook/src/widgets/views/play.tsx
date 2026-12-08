@@ -5,12 +5,18 @@
 
 import { useEffect } from "react";
 
+import { makeStyles, ToggleButton, tokens, Tooltip } from "@fluentui/react-components";
 import { ArrowRepeatAllRegular, PauseRegular, PlayRegular, StopRegular } from "@fluentui/react-icons";
 
 import { num } from "../layout.ts";
 import { accessibleName, Described, IconButton, type ViewProps, type WidgetViewComponent } from "./common.tsx";
 
+const usePlayStyles = makeStyles({
+  group: { display: "flex", gap: tokens.spacingHorizontalXS },
+});
+
 function PlayView({ model, state }: ViewProps) {
+  const styles = usePlayStyles();
   const playing = state.playing === true;
   const repeat = state.repeat === true;
   const disabled = state.disabled === true;
@@ -33,35 +39,34 @@ function PlayView({ model, state }: ViewProps) {
   const name = accessibleName(state, "Animation");
   return (
     <Described state={state}>
-      <div className="mcnb-w-play" role="group" aria-label={name}>
+      <div className={styles.group} role="group" aria-label={name}>
         <IconButton
           label={playing ? "Pause" : "Play"}
-          selected={playing}
+          appearance={playing ? "primary" : "secondary"}
+          icon={playing ? <PauseRegular /> : <PlayRegular />}
           disabled={disabled}
           onClick={() => {
             const atEnd = num(state.value, 0) >= num(state.max, 100);
             model.update(atEnd && !playing ? { value: num(state.min, 0), playing: true } : { playing: !playing });
           }}
-        >
-          {playing ? <PauseRegular aria-hidden /> : <PlayRegular aria-hidden />}
-        </IconButton>
+        />
         <IconButton
           label="Stop and rewind"
+          icon={<StopRegular />}
           disabled={disabled}
           onClick={() => model.update({ playing: false, value: num(state.min, 0) })}
-        >
-          <StopRegular aria-hidden />
-        </IconButton>
+        />
         {state.show_repeat !== false ? (
-          <IconButton
-            label="Repeat"
-            selected={repeat}
-            aria-pressed={repeat}
-            disabled={disabled}
-            onClick={() => model.update({ repeat: !repeat })}
-          >
-            <ArrowRepeatAllRegular aria-hidden />
-          </IconButton>
+          <Tooltip content="Repeat" relationship="label">
+            <ToggleButton
+              size="small"
+              aria-label="Repeat"
+              icon={<ArrowRepeatAllRegular />}
+              checked={repeat}
+              disabled={disabled}
+              onClick={() => model.update({ repeat: !repeat })}
+            />
+          </Tooltip>
         ) : null}
       </div>
     </Described>

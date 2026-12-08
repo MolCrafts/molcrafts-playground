@@ -4,7 +4,6 @@ node_modules/
 .wrangler/
 __pycache__/
 *.egg-info/
-.jupyterlite.doit.db
 .cache/
 .ipynb_checkpoints/
 .playwright-mcp/

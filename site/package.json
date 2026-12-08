@@ -9,11 +9,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fluentui/react-components": "9.75.3",
+    "@fluentui/react-icons": "2.0.347",
+    "@molcrafts/playground-notebook": "0.1.0",
     "@molcrafts/playground-runtime": "0.1.0",
     "@molcrafts/ui": "file:../../molcrafts-ui/packages/ui",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "@molcrafts/playground-notebook": "0.1.0"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@rsbuild/core": "2.1.9",

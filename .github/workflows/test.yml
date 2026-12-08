@@ -27,7 +27,7 @@ jobs:
     uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@f545bed45f7b6314d81b926fdb7e819f040eeafd
 
   # The workspace links @molcrafts/ui from ../molcrafts-ui (a file: dependency)
-  # and needs its 0.1.0-alpha.1 interface: molcrafts-ui master, also on npm.
+  # at its 0.2.0-alpha.0 interface, on molcrafts-ui dev and not yet on npm.
   web:
     name: test / workspace
     needs: context
@@ -39,7 +39,7 @@ jobs:
       - uses: MolCrafts/molcrafts-ci/actions/setup-partners@f545bed45f7b6314d81b926fdb7e819f040eeafd
         with:
           repository: MolCrafts/molcrafts-ui
-          ref: master
+          ref: dev
           path: ../molcrafts-ui
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
         with:
@@ -56,6 +56,8 @@ jobs:
       # packages from the Pyodide CDN and PyPI.
       - run: npm run test:pyodide -w packages/runtime
       - run: npm run typecheck
+      # The static clauses of the MolCrafts Fluent UI constitution.
+      - run: node ../molcrafts-ui/packages/conformance/src/cli.mjs packages/notebook/ui-conformance.json site/ui-conformance.json
       - run: npm run build
 
   # The parts of packages/runtime/py/playground_kernel that need neither

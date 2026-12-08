@@ -8,13 +8,13 @@
 
 import { createContext, useContext, useSyncExternalStore } from "react";
 
-export type CommandCategory = "File" | "Edit" | "Run" | "Kernel" | "View" | "Help";
+export type CommandCategory = "File" | "Cell" | "Kernel" | "View" | "Workspace" | "Help";
 
 export interface Command {
   readonly id: string;
   readonly label: string;
   readonly category: CommandCategory;
-  /** Shown next to the label, e.g. "Shift+Enter". */
+  /** Platform-neutral, as `shortcutKeys` in shortcuts.ts reads it: `Mod+Shift+C`, `D D`. */
   readonly shortcut?: string;
   readonly run: () => void;
 }
