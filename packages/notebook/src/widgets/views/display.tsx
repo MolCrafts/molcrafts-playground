@@ -61,7 +61,8 @@ function useMediaUrl(kind: "image" | "audio" | "video", value: unknown, format: 
       return undefined;
     }
     const type = MEDIA_TYPE[format] ?? `${kind}/${format || (kind === "image" ? "png" : "mp4")}`;
-    const href = URL.createObjectURL(new Blob([bytes], { type }));
+    // A copy: Blob refuses a view of a SharedArrayBuffer.
+    const href = URL.createObjectURL(new Blob([bytes.slice()], { type }));
     setUrl(href);
     return () => URL.revokeObjectURL(href);
   }, [kind, value, format]);
