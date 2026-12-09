@@ -100,7 +100,8 @@ export interface AppBarProps {
   logOpen: boolean;
   onToggleLog(): void;
   theme: ThemePreference;
-  onThemeChange(theme: ThemePreference): void;
+  /** Without it there is no Theme menu: the host page owns the theme. */
+  onThemeChange?: (theme: ThemePreference) => void;
   onSettings(): void;
   search: Omit<CommandSearchProps, "compact">;
   narrow: boolean;
@@ -154,7 +155,7 @@ export function AppBar(props: AppBarProps) {
   const themeChecked = { theme: [theme] };
   const onThemeCheck: MenuProps["onCheckedValueChange"] = (_, data) => {
     const value = data.checkedItems[0];
-    if (value === "system" || value === "light" || value === "dark") onThemeChange(value);
+    if (value === "system" || value === "light" || value === "dark") onThemeChange?.(value);
   };
 
   return (
@@ -211,24 +212,26 @@ export function AppBar(props: AppBarProps) {
               <ToolbarDivider />
             </>
           )}
-          <Menu checkedValues={themeChecked} onCheckedValueChange={onThemeCheck}>
-            <MenuTrigger disableButtonEnhancement>
-              <IconCommand label="Theme" icon={<DarkTheme20Regular />} />
-            </MenuTrigger>
-            <MenuPopover>
-              <MenuList>
-                <MenuItemRadio name="theme" value="system">
-                  System
-                </MenuItemRadio>
-                <MenuItemRadio name="theme" value="light">
-                  Light
-                </MenuItemRadio>
-                <MenuItemRadio name="theme" value="dark">
-                  Dark
-                </MenuItemRadio>
-              </MenuList>
-            </MenuPopover>
-          </Menu>
+          {onThemeChange ? (
+            <Menu checkedValues={themeChecked} onCheckedValueChange={onThemeCheck}>
+              <MenuTrigger disableButtonEnhancement>
+                <IconCommand label="Theme" icon={<DarkTheme20Regular />} />
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  <MenuItemRadio name="theme" value="system">
+                    System
+                  </MenuItemRadio>
+                  <MenuItemRadio name="theme" value="light">
+                    Light
+                  </MenuItemRadio>
+                  <MenuItemRadio name="theme" value="dark">
+                    Dark
+                  </MenuItemRadio>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          ) : null}
           <IconCommand label="Settings" icon={<Settings20Regular />} onClick={onSettings} />
           <MoreMenu />
         </Toolbar>

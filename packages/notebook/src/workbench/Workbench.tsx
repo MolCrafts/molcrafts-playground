@@ -57,6 +57,11 @@ export interface WorkbenchProps {
   onSave?: () => void;
   /** Delete every file and restore the examples; offered after a confirmation. */
   onReset?: () => void;
+  /**
+   * Offer the theme choice (default true). False inside a host page that
+   * owns the theme, such as MolVis: its FluentProvider styles the workbench.
+   */
+  themeControls?: boolean;
 }
 
 export function Workbench(props: WorkbenchProps) {
@@ -69,7 +74,7 @@ export function Workbench(props: WorkbenchProps) {
 
 type Restart = { runAll: boolean; clear: boolean };
 
-function WorkbenchBody({ onSave, onReset }: WorkbenchProps) {
+function WorkbenchBody({ onSave, onReset, themeControls = true }: WorkbenchProps) {
   const styles = useStyles();
   const services = usePlayground();
   const { kernel, runner, settings } = services;
@@ -198,7 +203,7 @@ function WorkbenchBody({ onSave, onReset }: WorkbenchProps) {
             logOpen={logOpen}
             onToggleLog={toggleLog}
             theme={prefs.theme}
-            onThemeChange={(theme) => settings.update({ theme })}
+            onThemeChange={themeControls ? (theme) => settings.update({ theme }) : undefined}
             onSettings={() => setSettingsPage("appearance")}
             search={{ open: paletteOpen, onOpenChange: setPaletteOpen, recent, onRun: runCommand }}
             narrow={narrow}
@@ -236,6 +241,7 @@ function WorkbenchBody({ onSave, onReset }: WorkbenchProps) {
           page={settingsPage ?? "appearance"}
           onPageChange={setSettingsPage}
           onClose={() => setSettingsPage(null)}
+          themeControls={themeControls}
           onReset={
             reset
               ? () => {

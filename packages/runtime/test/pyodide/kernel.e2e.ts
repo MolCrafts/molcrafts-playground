@@ -124,6 +124,10 @@ describe("a running kernel", () => {
     kernel.interrupt();
     const { reply } = await running;
     assert.equal(reply.status === "error" && reply.ename, "KeyboardInterrupt");
+    // The traceback ends at the interrupted line, not in the kernel's handler.
+    const traceback = reply.status === "error" ? reply.traceback.join("\n") : "";
+    assert.ok(!traceback.includes("_on_sigint"), traceback);
+    assert.match(traceback, /pass/);
     assert.equal((await run(kernel, "1 + 1")).reply.status, "ok");
   });
 

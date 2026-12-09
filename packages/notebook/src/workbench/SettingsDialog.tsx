@@ -79,9 +79,11 @@ export interface SettingsDialogProps {
   onClose(): void;
   /** Reset the workspace to the examples; asks first. Without it, Storage offers no reset. */
   onReset?: () => void;
+  /** Offer the theme choice; false where the host page owns the theme. */
+  themeControls?: boolean;
 }
 
-export function SettingsDialog({ open, page, onPageChange, onClose, onReset }: SettingsDialogProps) {
+export function SettingsDialog({ open, page, onPageChange, onClose, onReset, themeControls = true }: SettingsDialogProps) {
   const styles = useStyles();
   const narrowTabs = useMediaQuery(NARROW);
   return (
@@ -104,31 +106,33 @@ export function SettingsDialog({ open, page, onPageChange, onClose, onReset }: S
               <Tab value="storage">Storage</Tab>
             </TabList>
           </div>
-          {page === "appearance" ? <AppearancePage /> : page === "kernel" ? <KernelPage /> : <StoragePage onReset={onReset} />}
+          {page === "appearance" ? <AppearancePage themeControls={themeControls} /> : page === "kernel" ? <KernelPage /> : <StoragePage onReset={onReset} />}
         </div>
       </DialogSurface>
     </Dialog>
   );
 }
 
-function AppearancePage() {
+function AppearancePage({ themeControls }: { themeControls: boolean }) {
   const styles = useStyles();
   const { settings } = usePlayground();
   const value = useSettings();
   return (
     <div className={styles.page}>
       <Body1Strong as="h3">Appearance</Body1Strong>
-      <Field label="Theme">
-        <RadioGroup
-          layout="horizontal"
-          value={value.theme}
-          onChange={(_, data) => settings.update({ theme: data.value as ThemePreference })}
-        >
-          <Radio value="system" label="System" />
-          <Radio value="light" label="Light" />
-          <Radio value="dark" label="Dark" />
-        </RadioGroup>
-      </Field>
+      {themeControls ? (
+        <Field label="Theme">
+          <RadioGroup
+            layout="horizontal"
+            value={value.theme}
+            onChange={(_, data) => settings.update({ theme: data.value as ThemePreference })}
+          >
+            <Radio value="system" label="System" />
+            <Radio value="light" label="Light" />
+            <Radio value="dark" label="Dark" />
+          </RadioGroup>
+        </Field>
+      ) : null}
       <Field label="Code font size">
         <SpinButton
           className={styles.size}
