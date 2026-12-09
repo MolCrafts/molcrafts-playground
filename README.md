@@ -1,61 +1,217 @@
 # molcrafts-playground
 
-JupyterLite site for the MolCrafts packages that run in Pyodide. Hosted on
-Cloudflare Pages.
+[![CI](https://img.shields.io/github/actions/workflow/status/MolCrafts/molcrafts-playground/test.yml?label=CI)](https://github.com/MolCrafts/molcrafts-playground/actions/workflows/test.yml)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
 
-Public URL: <https://play.molcrafts.org/>
+molcrafts-playground is a notebook workspace that runs Python in the browser.
+The kernel is Pyodide in a web worker, and the interface is a notebook with a
+file browser, a code editor, output renderers and widgets. Nothing runs on a
+server: the page is a static site, and code, files and the saved session stay
+in the visitor's browser. The playground is written in TypeScript as an npm
+workspace of two packages, a runtime without a user interface and a React
+notebook, and the site that mounts them.
 
-`play` is a function hostname, same shape as `docs` and `app`. The repo name
-stays `molcrafts-playground`. The site is attached to Pages as a custom
-domain, at the origin root, so the JupyterLite service worker and the
-COOP/COEP headers apply without a path prefix.
+Trying a MolCrafts Python package otherwise means installing a Python
+environment first. The playground is built so that molpy and molvis can be run
+from a link, with the latest releases installed from PyPI when the kernel
+starts. It replaces an earlier JupyterLite deployment with its own notebook,
+for two reasons stated in the [roadmap](docs/roadmap.md): one kernel serves
+every notebook on the page, where JupyterLite boots Pyodide and reinstalls the
+packages for each notebook, and the notebook is shipped as packages so that
+the MolVis plugin can mount the same code with its own package list instead
+of keeping a copy. The aim is a notebook that does what a JupyterLite notebook
+does, except the debugger.
 
-## What the kernel has
+The packages are at version 0.1.0 and are not published to npm. On `dev` the
+runtime has its own kernel (a Pyodide worker and IPython, without
+JupyterLite), and the notebook and the site are built on Fluent UI 9 and
+`@molcrafts/ui` 0.2 after the
+[design](https://www.figma.com/design/K6o22zUjX7usxb0IBuesGH).
 
-| Package | How it gets into the browser |
-| --- | --- |
-| molpy 0.17.0 | pure-Python wheel |
-| molrs 0.17.0 | Pyodide wheel pulled in by molpy |
-| mollog, molcfg | pure-Python wheels pulled in by molpy |
-| numpy | Pyodide's own build |
-| molvis 0.3.0 | pure-Python wheel |
-| websockets 15.0.1 | pure-Python wheel, required by molvis |
+## Building molcrafts-playground
 
-Pyodide itself is loaded from the jsDelivr CDN. It is not vendored into the
-Pages upload (single-file limit 25 MiB).
-
-`jupyterlite-pyodide-kernel` can build a custom lock with `pyodide-lock`, but
-that tool still calls `uv` with `--python-platform=wasm32-pyodide2024`. uv
-0.13 has no `wasm32-pyodide2026` platform, and molrs 0.17 publishes
-`pyemscripten_2026_0_wasm32`. `scripts/extend_lock.py` copies the Pyodide
-314.0.6 lock, rewrites its package URLs to jsDelivr, and appends the wheels
-above. The kernel preloads them through `loadPyodideOptions`.
-
-`mv.Stage()` needs a local WebSocket host. That call does not run in this
-kernel. Structure coercion and palette rendering do. The interactive viewer
-is [app.molcrafts.org/molvis/](https://app.molcrafts.org/molvis/).
-
-## Build
+Node.js 22 and npm are required. `@molcrafts/ui` 0.2.0-alpha.0 comes from
+npm.
 
 ```bash
-uv venv --python 3.12
-uv pip install -r requirements.txt
+git clone https://github.com/MolCrafts/molcrafts-playground.git
+cd molcrafts-playground
 ./scripts/build.sh
 ```
 
-`scripts/build.sh` uses `.venv` when that directory already exists. On
-Cloudflare Pages it installs `requirements.txt` with `pip`, then runs
-`jupyter lite build`, `scripts/extend_lock.py`, and copies `_headers` into
-`dist/`. The Pages build image reads `.python-version` and uses Python 3.12.
+`scripts/build.sh` installs the workspace, builds the site into `dist/` and
+copies `_headers` next to it. During development:
 
-## Deploy
+```bash
+npm run dev
+npm test
+npm run typecheck
+```
 
-The Pages project `molcrafts-playground` is connected to this GitHub
-repository. A push to `master` runs `./scripts/build.sh` and publishes
-`dist/`. There is no GitHub Action and no direct upload.
+`npm run dev` serves the site at <http://localhost:4174> with the same
+cross-origin isolation headers as the deployment, and `npm test` runs the unit
+tests of both packages.
+`node ../molcrafts-ui/packages/conformance/src/cli.mjs packages/notebook/ui-conformance.json site/ui-conformance.json`
+checks the notebook and the site against the static clauses of the MolCrafts
+Fluent UI constitution. The checker is a development tool of
+[molcrafts-ui](https://github.com/MolCrafts/molcrafts-ui) and is not on npm:
+it runs from a checkout beside this one, after
+`pnpm install --filter @molcrafts/ui-conformance` there. The kernel itself is tested end to end, on Pyodide 314
+from the `pyodide` npm package in a Node worker thread, with
+`npm run test:pyodide -w @molcrafts/playground-runtime`; it downloads packages
+from the Pyodide CDN and PyPI. The parts of the Python package that need
+neither IPython nor Pyodide are tested with
+`uvx pytest -q -p no:cacheprovider py/tests` from `packages/runtime`. After a
+file in `packages/runtime/py/playground_kernel` is edited,
+`npm run gen:py -w @molcrafts/playground-runtime` regenerates the copy embedded
+in the worker; a unit test fails while the two differ.
 
-Production: <https://molcrafts-playground.pages.dev/>
+## Deployment
 
-`play.molcrafts.org` is a custom domain on the `molcrafts-playground` Pages
-project. It stays pending until the `molcrafts.org` zone has a CNAME from
-`play` to `molcrafts-playground.pages.dev`.
+The site is deployed by the Git connection of the Cloudflare Pages project
+`molcrafts-playground`: a push to `master` runs `./scripts/build.sh` and
+publishes `dist/`. The repository contains no deployment workflow.
+[`_headers`](_headers) sets `Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp` on every path; the kernel needs
+them for the shared memory through which a running cell is interrupted.
+
+The published site is <https://molcrafts-playground.pages.dev/>. It is built
+from `master`, which still holds the JupyterLite deployment; the notebook
+workspace described here is on `dev`.
+`play.molcrafts.org` is the hostname reserved for the site and does not
+resolve yet.
+
+## Example
+
+A page builds one kernel with the packages to install at start, the
+workspace files Python sees as `/drive`, and an `RpcRouter` that answers calls
+from Python:
+
+```typescript
+const rpc = new RpcRouter();
+rpc.register("page.location", () => location.href);
+
+const kernel = new Kernel({
+  requirements: ["molcrafts-molpy", "molcrafts-molvis", "ipywidgets"],
+  store: workspace.store,
+  rpc,
+});
+kernel.subscribe(() => render(kernel.getSnapshot()));
+await kernel.start();
+```
+
+The snapshot carries the kernel state, the start-up step, each requirement
+as queued, installing, installed (with version and source) or failed, the
+Python and Pyodide versions, and the log. A notebook cell reaches the page's
+methods by name and can list everything the page answers:
+
+```python
+from playground_kernel import rpc
+
+await rpc.call("page.location")
+await rpc.methods()
+```
+
+`rpc.mount("molvis", router)` sends every `molvis.*` call to another router,
+which is how a host page adds its own methods.
+
+## Capabilities
+
+- Kernel
+  - Pyodide 314.0.6 (Python 3.14), loaded from jsDelivr, in a worker the
+    runtime owns; IPython 9 and jedi from the Pyodide distribution, `comm`
+    from PyPI
+  - Requirements installed with micropip at each start, in order, each
+    reported with its version and source (Pyodide or PyPI); the first that
+    fails stops the start and is named
+  - Start-up scripts after the requirements; a failing one stops the start
+    with its traceback
+  - Execution: streaming output, rich display, `update_display`,
+    `clear_output`, top-level `await`, `input()` and `getpass()`, completion,
+    inspection, completeness checks, restart
+  - Interrupt as `KeyboardInterrupt`, also while a cell awaits, waits on
+    `input()` or waits on the page
+  - Figures from matplotlib inline
+  - One kernel for every notebook on the page
+- Notebook documents
+  - nbformat 4 model: code, Markdown and raw cells with metadata, attachments
+    and outputs
+  - `.ipynb` reading and writing
+  - Output reduction: stream merging, `clear_output`, `update_display_data`
+  - Export of a notebook as a Python script
+- Notebook interface
+  - Fluent UI 9 with the MolCrafts teal theme; styles are Griffel only, so
+    the notebook renders inside a shadow root without a stylesheet
+  - Workbench: application bar, command search, activity rail with the
+    Files, Outline and Packages panels, document tabs, kernel log and status
+    bar with the start-up progress
+  - Fits any window: commands that do not fit fold into a menu, the search
+    becomes a button and the side panel opens over the document in a narrow
+    window
+  - Editor: CodeMirror 6 with Python, Markdown and JSON highlighting,
+    completion and inspection
+  - Command and edit modes with the Jupyter key bindings and a shortcuts
+    dialog
+  - Output renderers: plain and ANSI text, HTML, Markdown, LaTeX (MathML),
+    SVG, PNG, JPEG, GIF, WebP, JSON and errors
+  - Document views: notebook, text editor with Markdown preview, image, and
+    download for other binary files
+  - Settings: theme (system, light or dark), code font size, line numbers,
+    line wrapping, the packages the kernel installs, and resetting the
+    playground
+- Widgets
+  - ipywidgets 8 over kernel comms, as a requirement or after
+    `%pip install ipywidgets`: sliders,
+    text and number fields, selections, buttons, boxes, tabs, accordion,
+    `Output`, `Play`, `jslink`, image, HTML, colour and date pickers
+  - anywidget modules (`_esm` and `_css`)
+- Files and session
+  - One file tree for the file browser and for Python, the working directory
+    `/drive`: the page's changes reach Python before each run, and what
+    Python writes comes back after it
+  - Upload and download of files and notebooks
+  - Workspace of files and open tabs saved to IndexedDB and restored on load
+  - Example notebooks written into an empty workspace on the first visit
+- Page bridge
+  - `playground_kernel.rpc.call`, `invoke` and `methods` in Python
+  - `RpcRouter` on the page: `register` for one method and `mount` for a
+    prefix
+
+`mv.Stage()` in molvis opens a viewer over a local WebSocket and therefore
+does not run in this kernel; structure coercion and palette rendering do. The
+debugger, terminals, extensions and more than one kernel per page are out of
+scope.
+
+## Documentation
+
+- [`docs/roadmap.md`](docs/roadmap.md): The package layout, the phases of the
+  notebook and what is done, next and deferred
+- [`files`](files): The example notebooks for molpy, molvis and ipywidgets
+  that a first visit starts with
+- [Issue tracker](https://github.com/MolCrafts/molcrafts-playground/issues)
+
+## Directory organization
+
+- [`packages/runtime`](packages/runtime): `@molcrafts/playground-runtime`, the
+  kernel and its worker, RPC router, nbformat model, document store,
+  workspace, persistence and widget manager, without React; `py` holds the
+  Python package `playground_kernel` and its tests
+- [`packages/notebook`](packages/notebook): `@molcrafts/playground-notebook`,
+  the React notebook on Fluent UI: cells, editor, output renderers, widget
+  views, side panels, settings and workbench
+- [`site`](site): The playground page, which restores the workspace, builds
+  the kernel and mounts the workbench in the chosen theme
+- [`files`](files): The example notebooks and the session README
+- [`scripts`](scripts): `build.sh`, the build that Cloudflare Pages runs
+- [`docs`](docs): The roadmap
+
+## Contributing
+
+Changes are submitted as pull requests against the `dev` branch of
+<https://github.com/MolCrafts/molcrafts-playground>. The `test` workflow runs
+the unit tests, the end-to-end kernel tests, the type check and the site
+build of the workspace, and the tests of the Python package.
+
+## License
+
+molcrafts-playground is distributed under the [BSD 3-Clause License](LICENSE).

@@ -1,0 +1,28 @@
+{
+  "name": "@molcrafts/playground-site",
+  "license": "BSD-3-Clause",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "rsbuild dev",
+    "build": "rsbuild build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fluentui/react-components": "9.75.3",
+    "@fluentui/react-icons": "2.0.347",
+    "@molcrafts/playground-notebook": "0.1.0",
+    "@molcrafts/playground-runtime": "0.1.0",
+    "@molcrafts/ui": "0.2.0-alpha.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@rsbuild/core": "2.1.9",
+    "@rsbuild/plugin-react": "2.1.0",
+    "@rspack/core": "2.1.9",
+    "@types/react": "19.2.8",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.8.3"
+  }
+}

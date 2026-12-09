@@ -1,0 +1,93 @@
+name: test
+
+# Deployment is the Cloudflare Pages git connection (a push to master builds
+# with scripts/build.sh); there is no deploy workflow.
+'on':
+  push:
+    branches:
+    - '**'
+  pull_request:
+    branches:
+    - dev
+    - master
+  workflow_dispatch: null
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ !contains(fromJSON('["refs/heads/dev","refs/heads/master"]'), github.ref) && !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  context:
+    permissions:
+      contents: read
+    name: test
+    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@f545bed45f7b6314d81b926fdb7e819f040eeafd
+
+  # The conformance checker is a development tool of molcrafts-ui, run from a
+  # checkout of it; @molcrafts/ui itself comes from npm.
+  web:
+    name: test / workspace
+    needs: context
+    if: needs.context.outputs.skip-pr != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      - uses: MolCrafts/molcrafts-ci/actions/setup-partners@f545bed45f7b6314d81b926fdb7e819f040eeafd
+        with:
+          repository: MolCrafts/molcrafts-ui
+          ref: dev
+          path: ../molcrafts-ui
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
+        with:
+          install: "false"
+      - name: Install the conformance checker
+        working-directory: ../molcrafts-ui
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --filter @molcrafts/ui-conformance
+      - run: npm ci
+      - run: npm test
+      # The kernel end to end: real Pyodide 314 on a Node worker thread,
+      # packages from the Pyodide CDN and PyPI.
+      - run: npm run test:pyodide -w packages/runtime
+      - run: npm run typecheck
+      # The static clauses of the MolCrafts Fluent UI constitution.
+      - run: node ../molcrafts-ui/packages/conformance/src/cli.mjs packages/notebook/ui-conformance.json site/ui-conformance.json
+      - run: npm run build
+
+  # The parts of packages/runtime/py/playground_kernel that need neither
+  # IPython nor Pyodide; the rest runs in test:pyodide above.
+  python:
+    name: test / python kernel
+    needs: context
+    if: needs.context.outputs.skip-pr != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      - working-directory: packages/runtime
+        run: uvx pytest -q -p no:cacheprovider py/tests
+
+  workflow-policy:
+    name: test / workflows
+    needs: context
+    if: needs.context.outputs.skip-pr != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: MolCrafts/molcrafts-ci/actions/check-workflows@f545bed45f7b6314d81b926fdb7e819f040eeafd
+
+  result:
+    name: test / result
+    needs: [context, web, python, workflow-policy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job succeeded or was skipped
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: echo "$RESULTS" | jq -e 'all(.[]; . == "success" or . == "skipped")'
