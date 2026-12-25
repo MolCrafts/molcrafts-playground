@@ -34,7 +34,7 @@ run = "npm run build"
 # The static clauses of the MolCrafts Fluent UI constitution.
 [check.conformance]
 stage = "master"
-setup = "cd ../molcrafts-ui && corepack enable && pnpm install --frozen-lockfile --filter @molcrafts/ui-conformance"
+setup = "npm ci && corepack enable && cd ../molcrafts-ui && pnpm install --frozen-lockfile --filter @molcrafts/ui-conformance"
 run = "node ../molcrafts-ui/packages/conformance/src/cli.mjs packages/notebook/ui-conformance.json site/ui-conformance.json"
 
 [check.lint]
