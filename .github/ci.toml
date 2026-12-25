@@ -1,0 +1,42 @@
+# The checks of this repository: MolCrafts/molcrafts-ci/docs/ci.md.
+[tools]
+python = "3.12"
+node = "22"
+
+# For its conformance checker, a development tool that is not published;
+# @molcrafts/ui itself comes from npm.
+[partners]
+molcrafts-ui = "MolCrafts/molcrafts-ui@dev"
+
+# The pytest part covers what needs neither IPython nor Pyodide.
+[check.test]
+paths = ["packages/*", "site/*", "package*.json"]
+setup = "npm ci"
+run = ["npm test", "cd packages/runtime && uvx pytest -q -p no:cacheprovider py/tests"]
+
+[check.typecheck]
+paths = ["packages/*", "site/*", "package*.json"]
+setup = "npm ci"
+run = "npm run typecheck"
+
+# The kernel end to end: real Pyodide on a Node worker thread, packages from the
+# Pyodide CDN and PyPI.
+[check.pyodide]
+stage = "master"
+setup = "npm ci"
+run = "npm run test:pyodide -w packages/runtime"
+
+[check.build]
+stage = "master"
+setup = "npm ci"
+run = "npm run build"
+
+# The static clauses of the MolCrafts Fluent UI constitution.
+[check.conformance]
+stage = "master"
+setup = "cd ../molcrafts-ui && corepack enable && pnpm install --frozen-lockfile --filter @molcrafts/ui-conformance"
+run = "node ../molcrafts-ui/packages/conformance/src/cli.mjs packages/notebook/ui-conformance.json site/ui-conformance.json"
+
+[check.lint]
+stage = "master"
+run = "uvx pre-commit run --all-files --show-diff-on-failure"

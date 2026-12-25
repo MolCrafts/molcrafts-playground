@@ -208,9 +208,22 @@ scope.
 ## Contributing
 
 Changes are submitted as pull requests against the `dev` branch of
-<https://github.com/MolCrafts/molcrafts-playground>. The `test` workflow runs
-the unit tests, the end-to-end kernel tests, the type check and the site
-build of the workspace, and the tests of the Python package.
+<https://github.com/MolCrafts/molcrafts-playground>. Install `molci` once per
+machine, and the hooks and the sibling checkout `../molcrafts-ui` once per
+clone:
+
+```bash
+uv tool install "molcrafts-ci @ git+https://github.com/MolCrafts/molcrafts-ci@v1"
+uvx pre-commit install
+molci partners
+```
+
+A commit checks its own files. A push runs the unit tests of the workspace and
+of the Python package, and the type check. `master` also runs the end-to-end
+kernel tests, the site build and the UI conformance check; a pull request from
+a fork gets the push checks. The checks are listed in `.github/ci.toml`, and the
+scheme is described in
+[molcrafts-ci](https://github.com/MolCrafts/molcrafts-ci/blob/dev/docs/ci.md).
 
 ## License
 
