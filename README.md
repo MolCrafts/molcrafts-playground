@@ -30,7 +30,7 @@ JupyterLite), and the notebook and the site are built on Fluent UI 9 and
 
 ## Building molcrafts-playground
 
-Node.js 22 and npm are required. `@molcrafts/ui` 0.2.0-alpha.0 comes from
+Node.js 26 and npm are required. `@molcrafts/ui` 0.2.0-alpha.0 comes from
 npm.
 
 ```bash
@@ -218,11 +218,10 @@ uvx pre-commit install
 molci partners
 ```
 
-A commit checks its own files. A push runs the unit tests of the workspace and
-of the Python package, and the type check. `master` also runs the end-to-end
-kernel tests, the site build and the UI conformance check; a pull request from
-a fork gets the push checks. The checks are listed in `.github/ci.toml`, and the
-scheme is described in
+A commit checks its own files. A push runs every check of `.github/ci.toml` that
+it can break, to the end. GitHub repeats all of them on Linux, for a pull
+request into `master` or from a fork. The checks are listed in
+`.github/ci.toml`, and the scheme is described in
 [molcrafts-ci](https://github.com/MolCrafts/molcrafts-ci/blob/dev/docs/ci.md).
 
 ## License
